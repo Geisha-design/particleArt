@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lotus.particlesearch.modules.document.mapper.DocumentMapper">
+
+    <resultMap id="documentVOMap" type="com.lotus.particlesearch.modules.document.dto.DocumentVO">
+        <id column="id" property="id"/>
+        <result column="title" property="title"/>
+        <result column="file_name" property="fileName"/>
+        <result column="file_type" property="fileType"/>
+        <result column="file_size" property="fileSize"/>
+        <result column="tags" property="tags"/>
+        <result column="summary" property="summary"/>
+        <result column="score" property="score"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <!--
+      使用 MySQL FULLTEXT 全文索引检索：
+      - MATCH(title, content, tags) AGAINST(... IN BOOLEAN MODE) 计算相关度并过滤
+      - 关键词为空时退化为普通列表查询（按时间倒序）
+      - score 字段返回相关度，便于前端排序展示
+      索引定义见 schema.sql: FULLTEXT KEY ft_doc (title, content, tags) WITH PARSER ngram
+    -->
+    <select id="searchByFullText" resultMap="documentVOMap">
+        SELECT
+            d.id, d.title, d.file_name, d.file_type, d.file_size, d.tags, d.summary,
+            d.create_time,
+            <choose>
+                <when test="keyword != null and keyword != ''">
+                    MATCH(d.title, d.content, d.tags) AGAINST(#{keyword} IN BOOLEAN MODE) AS score
+                </when>
+                <otherwise>
+                    0 AS score
+                </otherwise>
+            </choose>
+        FROM doc_document d
+        <where>
+            d.deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND MATCH(d.title, d.content, d.tags) AGAINST(#{keyword} IN BOOLEAN MODE)
+            </if>
+            <if test="fileType != null and fileType != ''">
+                AND d.file_type = #{fileType}
+            </if>
+            <if test="categoryId != null">
+                AND d.category_id = #{categoryId}
+            </if>
+        </where>
+        <choose>
+            <when test="keyword != null and keyword != ''">
+                ORDER BY score DESC, d.create_time DESC
+            </when>
+            <otherwise>
+                ORDER BY d.create_time DESC
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>

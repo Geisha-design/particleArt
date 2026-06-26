@@ -1,0 +1,78 @@
+# ========================================================================
+# 主配置文件 —— 公共配置 + 环境切换
+# 通过 spring.profiles.active 切换 dev / test / prod
+# 启动时也可用 --spring.profiles.active=prod 覆盖
+# ========================================================================
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+  tomcat:
+    uri-encoding: UTF-8
+    max-swallow-size: -1   # 允许大文件上传
+
+spring:
+  profiles:
+    active: @profile.active@   # 由 Maven profile 注入，默认 dev；亦可手动改为 dev/test/prod
+  application:
+    name: particleSearch
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+
+# ---------------- MyBatis-Plus ----------------
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.lotus.particlesearch.modules.**.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      logic-delete-field: deleted   # 逻辑删除字段
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+      id-type: assign_id            # 雪花 ID
+
+# ---------------- Knife4j / OpenAPI ----------------
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: 默认分组
+      packages-to-scan: com.lotus.particlesearch.modules
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+# ---------------- 自定义业务配置 ----------------
+app:
+  jwt:
+    # 密钥请通过环境变量注入，切勿硬编码到生产配置；此处为默认开发值
+    secret: ${JWT_SECRET:dev-please-change-this-secret-key-at-least-32-bytes-long}
+    # access token 有效期 (分钟)
+    access-expire-minutes: 120
+    # refresh token 有效期 (天)
+    refresh-expire-days: 7
+    # 请求头名称
+    header: Authorization
+    token-prefix: "Bearer "
+  oss:
+    endpoint: ${OSS_ENDPOINT:}
+    access-key-id: ${OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+    bucket-name: ${OSS_BUCKET:}
+    # 文件访问域名（CDN 或自定义域名），用于拼接可访问 URL
+    url-prefix: ${OSS_URL_PREFIX:}
+    # 预签名 URL 有效期 (秒)
+    presign-expire-seconds: 3600
