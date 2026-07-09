@@ -3,6 +3,7 @@ package com.lotus.particlesearch.modules.oss.config;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 /**
  * 阿里云 OSS 配置属性，映射 app.oss.*
@@ -27,4 +28,11 @@ public class OssProperties {
 
     /** 预签名下载 URL 有效期（秒） */
     private long presignExpireSeconds = 3600;
+
+    public boolean isConfigured() {
+        return StringUtils.hasText(endpoint)
+                && StringUtils.hasText(accessKeyId)
+                && StringUtils.hasText(accessKeySecret)
+                && StringUtils.hasText(bucketName);
+    }
 }

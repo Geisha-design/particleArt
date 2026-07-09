@@ -57,16 +57,6 @@ knife4j:
 
 # ---------------- 自定义业务配置 ----------------
 app:
-  jwt:
-    # 密钥请通过环境变量注入，切勿硬编码到生产配置；此处为默认开发值
-    secret: ${JWT_SECRET:dev-please-change-this-secret-key-at-least-32-bytes-long}
-    # access token 有效期 (分钟)
-    access-expire-minutes: 120
-    # refresh token 有效期 (天)
-    refresh-expire-days: 7
-    # 请求头名称
-    header: Authorization
-    token-prefix: "Bearer "
   oss:
     endpoint: ${OSS_ENDPOINT:}
     access-key-id: ${OSS_ACCESS_KEY_ID:}

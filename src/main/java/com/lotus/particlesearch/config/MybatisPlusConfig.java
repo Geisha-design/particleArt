@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
-import com.lotus.particlesearch.util.SecurityUtils;
 import org.apache.ibatis.reflection.MetaObject;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,18 +29,17 @@ public class MybatisPlusConfig {
             @Override
             public void insertFill(MetaObject metaObject) {
                 LocalDateTime now = LocalDateTime.now();
-                Long uid = SecurityUtils.getCurrentUserIdOrNull();
                 strictInsertFill(metaObject, "createTime", LocalDateTime.class, now);
                 strictInsertFill(metaObject, "updateTime", LocalDateTime.class, now);
-                strictInsertFill(metaObject, "createBy", Long.class, uid);
-                strictInsertFill(metaObject, "updateBy", Long.class, uid);
+                strictInsertFill(metaObject, "createBy", Long.class, null);
+                strictInsertFill(metaObject, "updateBy", Long.class, null);
                 strictInsertFill(metaObject, "deleted", Integer.class, 0);
             }
 
             @Override
             public void updateFill(MetaObject metaObject) {
                 strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
-                strictUpdateFill(metaObject, "updateBy", Long.class, SecurityUtils.getCurrentUserIdOrNull());
+                strictUpdateFill(metaObject, "updateBy", Long.class, null);
             }
         };
     }

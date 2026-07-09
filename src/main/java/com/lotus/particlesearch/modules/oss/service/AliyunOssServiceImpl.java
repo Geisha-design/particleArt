@@ -1,10 +1,12 @@
 package com.lotus.particlesearch.modules.oss.service;
 
 import com.aliyun.oss.OSS;
+import com.aliyun.oss.OSSClientBuilder;
 import com.aliyun.oss.model.ObjectMetadata;
 import com.lotus.particlesearch.common.exception.BizException;
 import com.lotus.particlesearch.common.result.ResultCode;
 import com.lotus.particlesearch.modules.oss.config.OssProperties;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,8 +28,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AliyunOssServiceImpl implements OssService {
 
-    private final OSS ossClient;
     private final OssProperties ossProperties;
+    private volatile OSS ossClient;
 
     @Override
     public String upload(MultipartFile file, String dir) {
@@ -38,11 +40,12 @@ public class AliyunOssServiceImpl implements OssService {
         String objectKey = String.format("%s/%s/%s%s",
                 dir == null ? "doc" : dir, datePath,
                 UUID.randomUUID().toString().replace("-", ""), suffix);
+        OSS client = getOssClient();
         try (InputStream in = file.getInputStream()) {
             ObjectMetadata metadata = new ObjectMetadata();
             metadata.setContentLength(file.getSize());
             metadata.setContentType(file.getContentType());
-            ossClient.putObject(ossProperties.getBucketName(), objectKey, in, metadata);
+            client.putObject(ossProperties.getBucketName(), objectKey, in, metadata);
             return objectKey;
         } catch (IOException e) {
             log.error("OSS 上传失败", e);
@@ -54,18 +57,46 @@ public class AliyunOssServiceImpl implements OssService {
     public String generatePresignedUrl(String objectKey) {
         Date expiration = new Date(System.currentTimeMillis()
                 + ossProperties.getPresignExpireSeconds() * 1000);
-        URL url = ossClient.generatePresignedUrl(
+        URL url = getOssClient().generatePresignedUrl(
                 ossProperties.getBucketName(), objectKey, expiration);
         return url.toString();
     }
 
     @Override
     public void delete(String objectKey) {
-        ossClient.deleteObject(ossProperties.getBucketName(), objectKey);
+        getOssClient().deleteObject(ossProperties.getBucketName(), objectKey);
     }
 
     @Override
     public boolean exists(String objectKey) {
-        return ossClient.doesObjectExist(ossProperties.getBucketName(), objectKey);
+        return getOssClient().doesObjectExist(ossProperties.getBucketName(), objectKey);
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        OSS client = ossClient;
+        if (client != null) {
+            client.shutdown();
+        }
+    }
+
+    private OSS getOssClient() {
+        if (!ossProperties.isConfigured()) {
+            throw new BizException("OSS 未配置，文件上传、下载和删除功能暂不可用");
+        }
+        OSS client = ossClient;
+        if (client == null) {
+            synchronized (this) {
+                client = ossClient;
+                if (client == null) {
+                    client = new OSSClientBuilder().build(
+                            ossProperties.getEndpoint(),
+                            ossProperties.getAccessKeyId(),
+                            ossProperties.getAccessKeySecret());
+                    ossClient = client;
+                }
+            }
+        }
+        return client;
     }
 }

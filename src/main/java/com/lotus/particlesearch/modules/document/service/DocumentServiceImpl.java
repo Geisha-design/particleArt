@@ -11,7 +11,6 @@ import com.lotus.particlesearch.modules.document.entity.Document;
 import com.lotus.particlesearch.modules.document.mapper.DocumentMapper;
 import com.lotus.particlesearch.modules.oss.service.OssService;
 import com.lotus.particlesearch.util.FullTextQueryHelper;
-import com.lotus.particlesearch.util.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.tika.Tika;
@@ -60,7 +59,7 @@ public class DocumentServiceImpl implements DocumentService {
         doc.setCategoryId(categoryId);
         doc.setContent(content);
         doc.setSummary(buildSummary(content));
-        doc.setOwnerId(SecurityUtils.getCurrentUserId());
+        doc.setOwnerId(null);
         documentMapper.insert(doc);
         return doc.getId();
     }

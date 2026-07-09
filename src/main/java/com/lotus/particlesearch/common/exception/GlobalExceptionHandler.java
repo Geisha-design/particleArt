@@ -4,15 +4,11 @@ import com.lotus.particlesearch.common.result.R;
 import com.lotus.particlesearch.common.result.ResultCode;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.http.HttpStatus;
 
 import java.util.stream.Collectors;
 
@@ -47,20 +43,6 @@ public class GlobalExceptionHandler {
                 .map(FieldError::getDefaultMessage)
                 .collect(Collectors.joining("; "));
         return R.failed(ResultCode.VALIDATE_FAILED.getCode(), msg);
-    }
-
-    /** 认证异常 */
-    @ExceptionHandler(AuthenticationException.class)
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public R<Void> handleAuthException(AuthenticationException e) {
-        return R.failed(ResultCode.UNAUTHORIZED);
-    }
-
-    /** 授权异常（无权限） */
-    @ExceptionHandler(AccessDeniedException.class)
-    @ResponseStatus(HttpStatus.FORBIDDEN)
-    public R<Void> handleAccessDenied(AccessDeniedException e) {
-        return R.failed(ResultCode.FORBIDDEN);
     }
 
     /** 兜底异常 */

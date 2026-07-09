@@ -10,7 +10,6 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -23,7 +22,6 @@ public class DocumentController {
     private final DocumentService documentService;
 
     @Operation(summary = "上传文档")
-    @PreAuthorize("hasAuthority('doc:upload')")
     @PostMapping("/upload")
     public R<Long> upload(@RequestParam("file") MultipartFile file,
                           @Parameter(description = "标题") @RequestParam(required = false) String title,
@@ -33,21 +31,18 @@ public class DocumentController {
     }
 
     @Operation(summary = "全文搜索文档")
-    @PreAuthorize("hasAuthority('doc:search')")
     @PostMapping("/search")
     public R<PageResult<DocumentVO>> search(@Valid @RequestBody DocumentSearchRequest request) {
         return R.success(documentService.search(request));
     }
 
     @Operation(summary = "获取文档临时下载地址")
-    @PreAuthorize("hasAuthority('doc:download')")
     @GetMapping("/{id}/download-url")
     public R<String> downloadUrl(@PathVariable Long id) {
         return R.success(documentService.getDownloadUrl(id));
     }
 
     @Operation(summary = "删除文档")
-    @PreAuthorize("hasAuthority('doc:delete')")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         documentService.delete(id);
