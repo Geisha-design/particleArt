@@ -6,7 +6,7 @@ spring:
   datasource:
     type: com.alibaba.druid.pool.DruidDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${DB_HOST:test-db-host}:${DB_PORT:3306}/${DB_NAME:particle_search}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:test-db-host}:${DB_PORT:3306}/${DB_NAME:hazchem_assistant}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${DB_USERNAME:test_user}
     password: ${DB_PASSWORD:}
     druid:
@@ -31,9 +31,9 @@ spring:
 logging:
   level:
     root: info
-    com.lotus.particlesearch: info
+    com.lotus.hazchemassistant: info
   file:
-    name: /var/log/particleSearch/test/app.log
+    name: /var/log/hazchem-assistant/test/app.log
 
 knife4j:
   production: false   # 测试环境保留文档以便联调

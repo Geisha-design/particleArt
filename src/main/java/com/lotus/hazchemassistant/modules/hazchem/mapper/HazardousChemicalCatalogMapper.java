@@ -1,0 +1,37 @@
+package com.lotus.hazchemassistant.modules.hazchem.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.lotus.hazchemassistant.modules.hazchem.entity.HazardousChemicalCatalog;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
+
+@Mapper
+public interface HazardousChemicalCatalogMapper extends BaseMapper<HazardousChemicalCatalog> {
+
+    @Select("""
+            <script>
+            SELECT id, serial_no, chemical_name, chemical_alias, cas_no, hscode, remark
+            FROM base_hazardous_chemical_catalog
+            WHERE
+              (
+                #{chemicalName} IS NOT NULL
+                AND #{chemicalName} != ''
+                AND REPLACE(REPLACE(REPLACE(REPLACE(TRIM(chemical_name), ' ', ''), '　', ''), '（', '('), '）', ')') = #{chemicalName}
+              )
+              OR
+              (
+                #{casNo} IS NOT NULL
+                AND #{casNo} != ''
+                AND REPLACE(UPPER(TRIM(cas_no)), ' ', '') = #{casNo}
+              )
+            ORDER BY serial_no ASC, id ASC
+            LIMIT #{limit}
+            </script>
+            """)
+    List<HazardousChemicalCatalog> findExactMatches(@Param("chemicalName") String chemicalName,
+                                                    @Param("casNo") String casNo,
+                                                    @Param("limit") int limit);
+}

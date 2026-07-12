@@ -12,10 +12,10 @@
     </parent>
 
     <groupId>com.lotus</groupId>
-    <artifactId>particleSearch</artifactId>
+    <artifactId>hazchem-assistant</artifactId>
     <version>1.0.0</version>
-    <name>particleSearch</name>
-    <description>OSS 文档搜索与资料查找后端服务</description>
+    <name>Hazchem Intelligent Identification Assistant</name>
+    <description>Backend service for the Hazchem Intelligent Identification Assistant</description>
 
     <properties>
         <java.version>17</java.version>
@@ -151,7 +151,7 @@
     </profiles>
 
     <build>
-        <finalName>particleSearch</finalName>
+        <finalName>hazchem-assistant</finalName>
         <!-- 开启资源过滤，使 application.yml 中的 @profile.active@ 被替换 -->
         <resources>
             <resource>

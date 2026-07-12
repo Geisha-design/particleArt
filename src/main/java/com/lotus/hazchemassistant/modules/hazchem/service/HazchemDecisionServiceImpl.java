@@ -1,0 +1,294 @@
+package com.lotus.hazchemassistant.modules.hazchem.service;
+
+import com.lotus.hazchemassistant.common.exception.BizException;
+import com.lotus.hazchemassistant.common.result.ResultCode;
+import com.lotus.hazchemassistant.modules.hazchem.dto.HazardAnnouncement;
+import com.lotus.hazchemassistant.modules.hazchem.dto.HazardComponentResult;
+import com.lotus.hazchemassistant.modules.hazchem.dto.HazardDecision;
+import com.lotus.hazchemassistant.modules.hazchem.dto.MixtureComponentRequest;
+import com.lotus.hazchemassistant.modules.hazchem.dto.MixtureSearchRequest;
+import com.lotus.hazchemassistant.modules.hazchem.dto.PureSearchRequest;
+import com.lotus.hazchemassistant.modules.hazchem.entity.HazardousChemicalCatalog;
+import com.lotus.hazchemassistant.modules.hazchem.mapper.HazardousChemicalCatalogMapper;
+import com.lotus.hazchemassistant.modules.hazchem.mapper.ImportDangerousChemicalSampleMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class HazchemDecisionServiceImpl implements HazchemDecisionService {
+
+    private static final int MAX_MATCHES = 20;
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
+
+    private static final String CATALOG_SOURCE = "危险化学品目录（2015版，含2026年第3号公告新增条目）";
+    private static final String MIXTURE_SOURCE = "历年进口报关单数据 / 危险化学品目录";
+
+    private static final String PURE_HIT_CONCLUSION =
+            "该商品已被列入《危险化学品目录》，请按照要求规范申报";
+    private static final String PURE_MISS_CONCLUSION =
+            "未在《危险化学品目录》找到该商品";
+    private static final String MIXTURE_HIGH_RISK_CONCLUSION =
+            "该商品涉危风险较高，请按照要求规范申报。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式的危险特性分类鉴别报告。";
+    private static final String MIXTURE_UNKNOWN_CONCLUSION =
+            "未在数据库找到相关资料。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式危险特性分类鉴别报告";
+    private static final String MIXTURE_70_PERCENT_TIP =
+            "温馨提示：主要成分均列入《危险化学品目录》的危险化学品，并且主要成分质量比或体积比之和不小于70%的混合物，视其为危险化学品。";
+
+    private final HazardousChemicalCatalogMapper catalogMapper;
+    private final ImportDangerousChemicalSampleMapper importSampleMapper;
+
+    @Override
+    public HazardDecision searchPure(PureSearchRequest request) {
+        String rawKeyword = trimToEmpty(request.getKeyword());
+        String normalizedName = normalizeName(rawKeyword);
+        String normalizedCasNo = normalizeCasNo(rawKeyword);
+        List<HazardousChemicalCatalog> matches = catalogMapper.findExactMatches(
+                normalizedName, normalizedCasNo, MAX_MATCHES);
+
+        boolean matched = !matches.isEmpty();
+        HazardDecision decision = baseDecision("pure", rawKeyword);
+        decision.setStatus(matched ? "danger" : "unknown");
+        decision.setRiskLevel(matched ? "已列入目录" : "未命中目录");
+        decision.setConclusion(matched ? PURE_HIT_CONCLUSION : PURE_MISS_CONCLUSION);
+        decision.setSource(CATALOG_SOURCE);
+        decision.setMatchedCatalog(matched ? buildCatalogSummary(matches) : "未命中《危险化学品目录》");
+        decision.setDeclarationTips(commonDeclarationTips(false));
+        decision.setAnnouncements(commonAnnouncements());
+
+        if (matched) {
+            HazardousChemicalCatalog first = matches.get(0);
+            decision.setCasNo(first.getCasNo());
+            decision.setHsCode(first.getHscode());
+        }
+        return decision;
+    }
+
+    @Override
+    public HazardDecision searchMixture(MixtureSearchRequest request) {
+        String productName = trimToEmpty(request.getProductName());
+        List<MixtureComponentRequest> components = normalizeComponents(request.getComponents());
+
+        String normalizedProductName = normalizeName(productName);
+        int declarationSampleCount = importSampleMapper.countExactProductName(normalizedProductName);
+        boolean productMatched = declarationSampleCount > 0;
+
+        List<HazardComponentResult> componentResults = new ArrayList<>();
+        int componentMatchedCount = 0;
+        for (MixtureComponentRequest component : components) {
+            List<HazardousChemicalCatalog> matches = findComponentMatches(component);
+            boolean matched = !matches.isEmpty();
+            if (matched) {
+                componentMatchedCount++;
+            }
+            componentResults.add(buildComponentResult(component, matches));
+        }
+
+        boolean componentMatched = componentMatchedCount > 0;
+        boolean highRisk = productMatched || componentMatched;
+
+        HazardDecision decision = baseDecision("mixture", productName);
+        decision.setStatus(highRisk ? "danger" : "unknown");
+        decision.setRiskLevel(highRisk ? "涉危风险较高" : "未命中数据库");
+        decision.setConclusion(highRisk ? MIXTURE_HIGH_RISK_CONCLUSION : MIXTURE_UNKNOWN_CONCLUSION);
+        decision.setSource(MIXTURE_SOURCE);
+        decision.setMatchedCatalog(buildMixtureSummary(
+                productMatched, declarationSampleCount, componentMatchedCount, components.size(), componentResults));
+        decision.setComponents(componentResults);
+        decision.setDeclarationTips(commonDeclarationTips(true));
+        decision.setAnnouncements(commonAnnouncements());
+        return decision;
+    }
+
+    private HazardDecision baseDecision(String type, String title) {
+        HazardDecision decision = new HazardDecision();
+        decision.setId(type + "-" + UUID.randomUUID());
+        decision.setType(type);
+        decision.setTitle(title);
+        decision.setQueryTime(LocalDateTime.now().format(DATE_TIME_FORMATTER));
+        decision.setUpdatedAt(LocalDate.now().format(DATE_FORMATTER));
+        return decision;
+    }
+
+    private List<MixtureComponentRequest> normalizeComponents(List<MixtureComponentRequest> components) {
+        if (components == null) {
+            throw new BizException(ResultCode.VALIDATE_FAILED.getCode(), "请至少填写一个主要成分");
+        }
+        List<MixtureComponentRequest> normalized = components.stream()
+                .filter(this::hasComponentInput)
+                .limit(6)
+                .collect(Collectors.toList());
+        if (normalized.isEmpty()) {
+            throw new BizException(ResultCode.VALIDATE_FAILED.getCode(), "请至少填写一个主要成分正式学名或CAS号");
+        }
+        return normalized;
+    }
+
+    private boolean hasComponentInput(MixtureComponentRequest component) {
+        return component != null
+                && (StringUtils.hasText(component.getName()) || StringUtils.hasText(component.getCasNo()));
+    }
+
+    private List<HazardousChemicalCatalog> findComponentMatches(MixtureComponentRequest component) {
+        String normalizedName = normalizeName(component.getName());
+        String normalizedCasNo = normalizeCasNo(component.getCasNo());
+        return catalogMapper.findExactMatches(normalizedName, normalizedCasNo, MAX_MATCHES);
+    }
+
+    private HazardComponentResult buildComponentResult(MixtureComponentRequest component,
+                                                       List<HazardousChemicalCatalog> matches) {
+        boolean matched = !matches.isEmpty();
+        HazardComponentResult result = new HazardComponentResult();
+        result.setName(resolveComponentName(component, matches));
+        result.setCasNo(resolveComponentCasNo(component, matches));
+        result.setContentPercent(component.getContentPercent());
+        result.setStatusLabel(matched ? "已在目录" : "目录未命中");
+        result.setStatusType(matched ? "blue" : "orange");
+        result.setMatchedCatalog(matched ? buildCatalogSummary(matches) : "未命中《危险化学品目录》");
+        return result;
+    }
+
+    private String resolveComponentName(MixtureComponentRequest component, List<HazardousChemicalCatalog> matches) {
+        if (StringUtils.hasText(component.getName())) {
+            return component.getName().trim();
+        }
+        if (!matches.isEmpty()) {
+            return matches.get(0).getChemicalName();
+        }
+        return "未填写成分名";
+    }
+
+    private String resolveComponentCasNo(MixtureComponentRequest component, List<HazardousChemicalCatalog> matches) {
+        if (StringUtils.hasText(component.getCasNo())) {
+            return component.getCasNo().trim();
+        }
+        if (!matches.isEmpty() && StringUtils.hasText(matches.get(0).getCasNo())) {
+            return matches.get(0).getCasNo();
+        }
+        return "待补充";
+    }
+
+    private String buildCatalogSummary(List<HazardousChemicalCatalog> matches) {
+        String summary = matches.stream()
+                .limit(3)
+                .map(this::formatCatalogRecord)
+                .collect(Collectors.joining("；"));
+        if (matches.size() > 3) {
+            summary += "；等" + matches.size() + "项";
+        }
+        return summary;
+    }
+
+    private String formatCatalogRecord(HazardousChemicalCatalog record) {
+        StringBuilder builder = new StringBuilder();
+        builder.append("目录序号").append(record.getSerialNo()).append("：").append(record.getChemicalName());
+        if (StringUtils.hasText(record.getCasNo())) {
+            builder.append("（CAS：").append(record.getCasNo()).append("）");
+        }
+        if (StringUtils.hasText(record.getRemark())) {
+            builder.append("[").append(record.getRemark()).append("]");
+        }
+        return builder.toString();
+    }
+
+    private String buildMixtureSummary(boolean productMatched,
+                                       int declarationSampleCount,
+                                       int componentMatchedCount,
+                                       int componentCount,
+                                       List<HazardComponentResult> componentResults) {
+        List<String> parts = new ArrayList<>();
+        if (productMatched) {
+            parts.add("主商品名称命中历年进口报关单数据" + declarationSampleCount + "条");
+        } else {
+            parts.add("主商品名称未命中历年进口报关单数据");
+        }
+
+        if (componentMatchedCount > 0) {
+            parts.add("主要成分" + componentMatchedCount + "/" + componentCount + "项命中《危险化学品目录》");
+        } else {
+            parts.add("主要成分未命中《危险化学品目录》");
+        }
+
+        BigDecimal listedTotalPercent = componentResults.stream()
+                .filter(item -> "已在目录".equals(item.getStatusLabel()))
+                .map(HazardComponentResult::getContentPercent)
+                .filter(value -> value != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        boolean allListed = componentCount > 0 && componentMatchedCount == componentCount;
+        if (allListed && listedTotalPercent.compareTo(new BigDecimal("70")) >= 0) {
+            parts.add("已满足主要成分均列入目录且含量合计不小于70%的提示规则");
+        }
+
+        return String.join("；", parts);
+    }
+
+    private List<String> commonDeclarationTips(boolean mixture) {
+        List<String> tips = new ArrayList<>();
+        if (mixture) {
+            tips.add(MIXTURE_70_PERCENT_TIP);
+        }
+        tips.add("海关总署2020年第129号公告要求，进出口危险化学品及其包装应按规定接受海关检验监管；进口申报时应关注企业符合性声明、中文危险公示标签、中文安全数据单等材料要求。");
+        tips.add("海关总署2023年第29号公告要求，进口危险化学品应在中国国际贸易单一窗口规范填报货物属性、检验检疫名称、危险类别、UN编号、包装UN标记等申报事项，并按海关通知接受检查。");
+        return tips;
+    }
+
+    private List<HazardAnnouncement> commonAnnouncements() {
+        return List.of(
+                new HazardAnnouncement(
+                        "海关总署公告2020年第129号 - 关于进出口危险化学品及其包装检验监管有关问题的公告",
+                        "海关总署",
+                        "https://www.customs.gov.cn/customs/302249/302266/302267/3476363/index.html"
+                ),
+                new HazardAnnouncement(
+                        "海关总署公告2023年第29号 - 关于进一步加强进口危险化学品检验监管的公告",
+                        "海关总署",
+                        "https://www.customs.gov.cn/customs/2023-04/10/article_2025121221015487517.html"
+                )
+        );
+    }
+
+    private String normalizeName(String value) {
+        String text = trimToEmpty(value);
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        return Normalizer.normalize(text, Normalizer.Form.NFKC)
+                .replaceAll("\\s+", "");
+    }
+
+    private String normalizeCasNo(String value) {
+        String text = trimToEmpty(value);
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
+                .toUpperCase(Locale.ROOT)
+                .replace("CASNO.", "")
+                .replace("CASNO", "")
+                .replace("CAS:", "")
+                .replace("CAS：", "")
+                .replace("CAS", "")
+                .replaceAll("\\s+", "");
+        if (!normalized.matches("\\d{2,7}-\\d{2}-\\d")) {
+            return null;
+        }
+        return normalized;
+    }
+
+    private String trimToEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
+}

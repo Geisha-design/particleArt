@@ -1,6 +1,6 @@
-# particleSearch — OSS 文档搜索服务
+# hazchem-assistant — 危化品智能判定助手
 
-基于 Spring Boot 3 的公益文档搜索与资料查找后端服务。文档存储于阿里云 OSS，正文经 Apache Tika 提取后写入 MySQL，利用 MySQL `FULLTEXT` + `ngram` 解析器实现中文全文检索。当前版本不设置注册、登录、鉴权流程，内容接口可直接访问。
+基于 Spring Boot 3 的公益危化品智能判定后端服务。文档存储于阿里云 OSS，正文经 Apache Tika 提取后写入 MySQL，利用 MySQL `FULLTEXT` + `ngram` 解析器实现中文全文检索。当前版本不设置注册、登录、鉴权流程，内容接口可直接访问。
 
 ## 技术栈
 
@@ -28,8 +28,8 @@
 ## 目录结构
 
 ```
-src/main/java/com/lotus/particlesearch
-├── ParticleSearchApplication.java     启动类
+src/main/java/com/lotus/hazchemassistant
+├── HazchemAssistantApplication.java     启动类
 ├── common
 │   ├── result    R / ResultCode / PageResult   统一响应
 │   ├── exception BizException / 全局异常处理
@@ -59,7 +59,7 @@ mvn clean package -Ptest
 mvn clean package -Pprod
 ```
 
-运行时也可覆盖：`java -jar particleSearch.jar --spring.profiles.active=prod`
+运行时也可覆盖：`java -jar hazchem-assistant.jar --spring.profiles.active=prod`
 
 生产环境敏感变量（务必通过环境变量注入，切勿明文）：
 
@@ -95,8 +95,58 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 | POST | `/doc/search` | 全文搜索 |
 | GET  | `/doc/{id}/download-url` | 获取预签名下载地址 |
 | DELETE | `/doc/{id}` | 删除文档 |
+| POST | `/hazchem/pure/search` | 单质查询：按商品正式学名或 CAS 号精确匹配《危险化学品目录》 |
+| POST | `/hazchem/mixture/search` | 混合物查询：按商品名称匹配历年进口报关单，按主要成分匹配《危险化学品目录》 |
 
 > 注：`server.servlet.context-path=/api`，实际路径均带 `/api` 前缀。
+
+## 危化品判定接口
+
+### 单质查询
+
+请求：
+
+```json
+{
+  "keyword": "苯"
+}
+```
+
+判定逻辑：
+
+- `keyword` 与 `base_hazardous_chemical_catalog.chemical_name` 标准化后完全一致，或与 `cas_no` 完全一致：返回“该商品已被列入《危险化学品目录》，请按照要求规范申报”。
+- 未命中目录：返回“未在《危险化学品目录》找到该商品”。
+- 两类结果均返回海关总署 2020 年第 129 号公告、2023 年第 29 号公告及申报提示。
+
+### 混合物查询
+
+请求：
+
+```json
+{
+  "productName": "石油混合二甲苯",
+  "components": [
+    {
+      "name": "乙苯",
+      "casNo": "100-41-4",
+      "contentPercent": 15.5
+    }
+  ]
+}
+```
+
+判定逻辑：
+
+- `productName` 命中 `import_dangerous_chemical_samples.g_name`，或任一主要成分命中《危险化学品目录》：返回“该商品涉危风险较高，请按照要求规范申报。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式的危险特性分类鉴别报告。”。
+- `productName` 未命中，且主要成分均未命中目录：返回“未在数据库找到相关资料。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式危险特性分类鉴别报告”。
+- `components` 最多 6 项；`contentPercent` 为可选字段，用于提示“主要成分均列入目录且质量比或体积比之和不小于 70%”的规则命中依据。
+
+### 基础数据
+
+危化品判定依赖两张基础表：
+
+- `base_hazardous_chemical_catalog`：危险化学品目录基础数据，可由仓库根目录 `base_hazardous_chemical_catalog*.sql` 导入。
+- `import_dangerous_chemical_samples`：历年进口报关单危险化学品样例，可由仓库根目录 `outputs/import_dangerous_chemicals_base.sql` 中同名表数据导入到当前业务库。
 
 ## 全文检索说明
 

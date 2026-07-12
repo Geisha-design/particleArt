@@ -36,9 +36,9 @@ spring:
 logging:
   level:
     root: warn
-    com.lotus.particlesearch: info
+    com.lotus.hazchemassistant: info
   file:
-    name: /var/log/particleSearch/prod/app.log
+    name: /var/log/hazchem-assistant/prod/app.log
   logback:
     rollingpolicy:
       max-file-size: 100MB

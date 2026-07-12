@@ -15,7 +15,7 @@ spring:
   profiles:
     active: @profile.active@   # 由 Maven profile 注入，默认 dev；亦可手动改为 dev/test/prod
   application:
-    name: particleSearch
+    name: hazchem-assistant
   servlet:
     multipart:
       max-file-size: 100MB
@@ -28,7 +28,7 @@ spring:
 # ---------------- MyBatis-Plus ----------------
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
-  type-aliases-package: com.lotus.particlesearch.modules.**.entity
+  type-aliases-package: com.lotus.hazchemassistant.modules.**.entity
   configuration:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
@@ -49,7 +49,7 @@ springdoc:
     path: /v3/api-docs
   group-configs:
     - group: 默认分组
-      packages-to-scan: com.lotus.particlesearch.modules
+      packages-to-scan: com.lotus.hazchemassistant.modules
 knife4j:
   enable: true
   setting:
