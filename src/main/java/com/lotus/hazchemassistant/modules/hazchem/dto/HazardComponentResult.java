@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
 @Schema(description = "混合物主要成分判定结果")
@@ -26,4 +27,7 @@ public class HazardComponentResult {
 
     @Schema(description = "命中的目录说明")
     private String matchedCatalog;
+
+    @Schema(description = "命中的危险化学品目录记录")
+    private List<HazardCatalogMatch> catalogMatches;
 }

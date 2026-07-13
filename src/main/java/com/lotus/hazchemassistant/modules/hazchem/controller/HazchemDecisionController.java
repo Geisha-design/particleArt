@@ -22,7 +22,7 @@ public class HazchemDecisionController {
 
     private final HazchemDecisionService hazchemDecisionService;
 
-    @Operation(summary = "单质查询：按商品正式学名或CAS号匹配《危险化学品目录》")
+    @Operation(summary = "单质查询：按商品正式学名、别名或CAS号匹配《危险化学品目录》")
     @PostMapping("/pure/search")
     public R<HazardDecision> searchPure(@Valid @RequestBody PureSearchRequest request) {
         return R.success(hazchemDecisionService.searchPure(request));

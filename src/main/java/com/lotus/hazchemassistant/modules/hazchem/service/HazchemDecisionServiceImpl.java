@@ -3,6 +3,7 @@ package com.lotus.hazchemassistant.modules.hazchem.service;
 import com.lotus.hazchemassistant.common.exception.BizException;
 import com.lotus.hazchemassistant.common.result.ResultCode;
 import com.lotus.hazchemassistant.modules.hazchem.dto.HazardAnnouncement;
+import com.lotus.hazchemassistant.modules.hazchem.dto.HazardCatalogMatch;
 import com.lotus.hazchemassistant.modules.hazchem.dto.HazardComponentResult;
 import com.lotus.hazchemassistant.modules.hazchem.dto.HazardDecision;
 import com.lotus.hazchemassistant.modules.hazchem.dto.MixtureComponentRequest;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
 public class HazchemDecisionServiceImpl implements HazchemDecisionService {
 
     private static final int MAX_MATCHES = 20;
+    private static final int MAX_PRODUCT_TITLE_NAMES = 20;
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
 
@@ -40,7 +42,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     private static final String PURE_HIT_CONCLUSION =
             "该商品已被列入《危险化学品目录》，请按照要求规范申报";
     private static final String PURE_MISS_CONCLUSION =
-            "未在《危险化学品目录》找到该商品";
+            "未找到相关资料";
     private static final String MIXTURE_HIGH_RISK_CONCLUSION =
             "该商品涉危风险较高，请按照要求规范申报。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式的危险特性分类鉴别报告。";
     private static final String MIXTURE_UNKNOWN_CONCLUSION =
@@ -71,6 +73,9 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
 
         if (matched) {
             HazardousChemicalCatalog first = matches.get(0);
+            if (StringUtils.hasText(first.getChemicalName())) {
+                decision.setTitle(first.getChemicalName());
+            }
             decision.setCasNo(first.getCasNo());
             decision.setHsCode(first.getHscode());
         }
@@ -83,8 +88,14 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         List<MixtureComponentRequest> components = normalizeComponents(request.getComponents());
 
         String normalizedProductName = normalizeName(productName);
-        int declarationSampleCount = importSampleMapper.countExactProductName(normalizedProductName);
+        String normalizedProductHsCode = normalizeHsCode(productName);
+        int declarationSampleCount = importSampleMapper.countByProductNameOrHsCode(
+                normalizedProductName, normalizedProductHsCode);
         boolean productMatched = declarationSampleCount > 0;
+        List<String> productNames = productMatched
+                ? importSampleMapper.findDistinctProductNamesByProductNameOrHsCode(
+                        normalizedProductName, normalizedProductHsCode, MAX_PRODUCT_TITLE_NAMES)
+                : List.of();
 
         List<HazardComponentResult> componentResults = new ArrayList<>();
         int componentMatchedCount = 0;
@@ -100,7 +111,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         boolean componentMatched = componentMatchedCount > 0;
         boolean highRisk = productMatched || componentMatched;
 
-        HazardDecision decision = baseDecision("mixture", productName);
+        HazardDecision decision = baseDecision("mixture", resolveMixtureTitle(productName, productNames));
         decision.setStatus(highRisk ? "danger" : "unknown");
         decision.setRiskLevel(highRisk ? "涉危风险较高" : "未命中数据库");
         decision.setConclusion(highRisk ? MIXTURE_HIGH_RISK_CONCLUSION : MIXTURE_UNKNOWN_CONCLUSION);
@@ -111,6 +122,16 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         decision.setDeclarationTips(commonDeclarationTips(true));
         decision.setAnnouncements(commonAnnouncements());
         return decision;
+    }
+
+    private String resolveMixtureTitle(String productName, List<String> productNames) {
+        String joinedNames = productNames.stream()
+                .filter(StringUtils::hasText)
+                .collect(Collectors.joining("，"));
+        if (StringUtils.hasText(joinedNames)) {
+            return joinedNames;
+        }
+        return productName;
     }
 
     private HazardDecision baseDecision(String type, String title) {
@@ -158,7 +179,26 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         result.setStatusLabel(matched ? "已在目录" : "目录未命中");
         result.setStatusType(matched ? "blue" : "orange");
         result.setMatchedCatalog(matched ? buildCatalogSummary(matches) : "未命中《危险化学品目录》");
+        result.setCatalogMatches(mapCatalogMatches(matches));
         return result;
+    }
+
+    private List<HazardCatalogMatch> mapCatalogMatches(List<HazardousChemicalCatalog> matches) {
+        return matches.stream()
+                .map(this::mapCatalogMatch)
+                .collect(Collectors.toList());
+    }
+
+    private HazardCatalogMatch mapCatalogMatch(HazardousChemicalCatalog record) {
+        HazardCatalogMatch match = new HazardCatalogMatch();
+        match.setId(record.getId());
+        match.setSerialNo(record.getSerialNo());
+        match.setChemicalName(record.getChemicalName());
+        match.setChemicalAlias(record.getChemicalAlias());
+        match.setCasNo(record.getCasNo());
+        match.setHsCode(record.getHscode());
+        match.setRemark(record.getRemark());
+        return match;
     }
 
     private String resolveComponentName(MixtureComponentRequest component, List<HazardousChemicalCatalog> matches) {
@@ -211,9 +251,9 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
                                        List<HazardComponentResult> componentResults) {
         List<String> parts = new ArrayList<>();
         if (productMatched) {
-            parts.add("主商品名称命中历年进口报关单数据" + declarationSampleCount + "条");
+            parts.add("主商品名称/HS编码命中历年进口报关单数据" + declarationSampleCount + "条");
         } else {
-            parts.add("主商品名称未命中历年进口报关单数据");
+            parts.add("主商品名称/HS编码未命中历年进口报关单数据");
         }
 
         if (componentMatchedCount > 0) {
@@ -236,12 +276,12 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     }
 
     private List<String> commonDeclarationTips(boolean mixture) {
-        List<String> tips = new ArrayList<>();
         if (mixture) {
-            tips.add(MIXTURE_70_PERCENT_TIP);
+            return List.of(MIXTURE_70_PERCENT_TIP);
         }
+
+        List<String> tips = new ArrayList<>();
         tips.add("海关总署2020年第129号公告要求，进出口危险化学品及其包装应按规定接受海关检验监管；进口申报时应关注企业符合性声明、中文危险公示标签、中文安全数据单等材料要求。");
-        tips.add("海关总署2023年第29号公告要求，进口危险化学品应在中国国际贸易单一窗口规范填报货物属性、检验检疫名称、危险类别、UN编号、包装UN标记等申报事项，并按海关通知接受检查。");
         return tips;
     }
 
@@ -250,12 +290,12 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
                 new HazardAnnouncement(
                         "海关总署公告2020年第129号 - 关于进出口危险化学品及其包装检验监管有关问题的公告",
                         "海关总署",
-                        "https://www.customs.gov.cn/customs/302249/302266/302267/3476363/index.html"
+                        "http://www.customs.gov.cn/customs/2020-12/22/article_2025121221010462692.html"
                 ),
                 new HazardAnnouncement(
                         "海关总署公告2023年第29号 - 关于进一步加强进口危险化学品检验监管的公告",
                         "海关总署",
-                        "https://www.customs.gov.cn/customs/2023-04/10/article_2025121221015487517.html"
+                        "http://www.customs.gov.cn/customs/2023-04/10/article_2025121221015487517.html"
                 )
         );
     }
@@ -286,6 +326,16 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
             return null;
         }
         return normalized;
+    }
+
+    private String normalizeHsCode(String value) {
+        String text = trimToEmpty(value);
+        if (!StringUtils.hasText(text)) {
+            return null;
+        }
+        String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
+                .replaceAll("[^0-9]", "");
+        return normalized.length() >= 8 ? normalized : null;
     }
 
     private String trimToEmpty(String value) {

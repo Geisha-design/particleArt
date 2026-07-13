@@ -95,7 +95,7 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 | POST | `/doc/search` | 全文搜索 |
 | GET  | `/doc/{id}/download-url` | 获取预签名下载地址 |
 | DELETE | `/doc/{id}` | 删除文档 |
-| POST | `/hazchem/pure/search` | 单质查询：按商品正式学名或 CAS 号精确匹配《危险化学品目录》 |
+| POST | `/hazchem/pure/search` | 单质查询：按商品正式学名、别名或 CAS 号精确匹配《危险化学品目录》 |
 | POST | `/hazchem/mixture/search` | 混合物查询：按商品名称匹配历年进口报关单，按主要成分匹配《危险化学品目录》 |
 
 > 注：`server.servlet.context-path=/api`，实际路径均带 `/api` 前缀。
@@ -114,8 +114,8 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 
 判定逻辑：
 
-- `keyword` 与 `base_hazardous_chemical_catalog.chemical_name` 标准化后完全一致，或与 `cas_no` 完全一致：返回“该商品已被列入《危险化学品目录》，请按照要求规范申报”。
-- 未命中目录：返回“未在《危险化学品目录》找到该商品”。
+- `keyword` 与 `base_hazardous_chemical_catalog.chemical_name` 或 `chemical_alias` 中的某个别名标准化后完全一致，或与 `cas_no` 完全一致：返回“该商品已被列入《危险化学品目录》，请按照要求规范申报”。
+- 未命中目录：返回“未找到相关资料”。
 - 两类结果均返回海关总署 2020 年第 129 号公告、2023 年第 29 号公告及申报提示。
 
 ### 混合物查询

@@ -8,7 +8,7 @@ import lombok.Data;
 @Schema(description = "单质危化品查询请求")
 public class PureSearchRequest {
 
-    @NotBlank(message = "请输入商品正式学名或CAS号")
-    @Schema(description = "商品正式学名或CAS号", example = "苯")
+    @NotBlank(message = "请输入商品正式学名、别名或CAS号")
+    @Schema(description = "商品正式学名、别名或CAS号", example = "纯苯")
     private String keyword;
 }

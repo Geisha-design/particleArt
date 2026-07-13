@@ -14,17 +14,63 @@ public interface ImportDangerousChemicalSampleMapper extends BaseMapper<ImportDa
     @Select("""
             SELECT COUNT(1)
             FROM import_dangerous_chemical_samples
-            WHERE REPLACE(REPLACE(REPLACE(REPLACE(TRIM(g_name), ' ', ''), '　', ''), '（', '('), '）', ')') = #{productName}
+            WHERE
+              (
+                #{productName} IS NOT NULL
+                AND #{productName} != ''
+                AND REPLACE(REPLACE(REPLACE(REPLACE(TRIM(g_name), ' ', ''), '　', ''), '（', '('), '）', ')') = #{productName}
+              )
+              OR
+              (
+                #{hsCode} IS NOT NULL
+                AND CHAR_LENGTH(#{hsCode}) >= 8
+                AND REPLACE(TRIM(code_ts), ' ', '') LIKE CONCAT(#{hsCode}, '%')
+              )
             """)
-    int countExactProductName(@Param("productName") String productName);
+    int countByProductNameOrHsCode(@Param("productName") String productName,
+                                   @Param("hsCode") String hsCode);
+
+    @Select("""
+            SELECT DISTINCT g_name
+            FROM import_dangerous_chemical_samples
+            WHERE
+              (
+                #{productName} IS NOT NULL
+                AND #{productName} != ''
+                AND REPLACE(REPLACE(REPLACE(REPLACE(TRIM(g_name), ' ', ''), '　', ''), '（', '('), '）', ')') = #{productName}
+              )
+              OR
+              (
+                #{hsCode} IS NOT NULL
+                AND CHAR_LENGTH(#{hsCode}) >= 8
+                AND REPLACE(TRIM(code_ts), ' ', '') LIKE CONCAT(#{hsCode}, '%')
+              )
+            ORDER BY g_name ASC
+            LIMIT #{limit}
+            """)
+    List<String> findDistinctProductNamesByProductNameOrHsCode(@Param("productName") String productName,
+                                                               @Param("hsCode") String hsCode,
+                                                               @Param("limit") int limit);
 
     @Select("""
             SELECT id, code_ts, iq_code, g_name, g_model, product_char_code, ung_g_name
             FROM import_dangerous_chemical_samples
-            WHERE REPLACE(REPLACE(REPLACE(REPLACE(TRIM(g_name), ' ', ''), '　', ''), '（', '('), '）', ')') = #{productName}
+            WHERE
+              (
+                #{productName} IS NOT NULL
+                AND #{productName} != ''
+                AND REPLACE(REPLACE(REPLACE(REPLACE(TRIM(g_name), ' ', ''), '　', ''), '（', '('), '）', ')') = #{productName}
+              )
+              OR
+              (
+                #{hsCode} IS NOT NULL
+                AND CHAR_LENGTH(#{hsCode}) >= 8
+                AND REPLACE(TRIM(code_ts), ' ', '') LIKE CONCAT(#{hsCode}, '%')
+              )
             ORDER BY id ASC
             LIMIT #{limit}
             """)
-    List<ImportDangerousChemicalSample> findExamplesByProductName(@Param("productName") String productName,
-                                                                  @Param("limit") int limit);
+    List<ImportDangerousChemicalSample> findExamplesByProductNameOrHsCode(@Param("productName") String productName,
+                                                                          @Param("hsCode") String hsCode,
+                                                                          @Param("limit") int limit);
 }
