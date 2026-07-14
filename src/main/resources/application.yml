@@ -14,7 +14,7 @@ server:
 spring:
   profiles:
     # active: @profile.active@   # 由 Maven profile 注入，默认 dev；亦可手动改为 dev/test/prod
-    active: prod
+    active: dev
   application:
     name: hazchem-assistant
   servlet:
