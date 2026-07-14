@@ -6,14 +6,15 @@
 server:
   port: 8080
   servlet:
-    context-path: /api
+    context-path: /hazardous
   tomcat:
     uri-encoding: UTF-8
     max-swallow-size: -1   # 允许大文件上传
 
 spring:
   profiles:
-    active: @profile.active@   # 由 Maven profile 注入，默认 dev；亦可手动改为 dev/test/prod
+    # active: @profile.active@   # 由 Maven profile 注入，默认 dev；亦可手动改为 dev/test/prod
+    active: prod
   application:
     name: hazchem-assistant
   servlet:
