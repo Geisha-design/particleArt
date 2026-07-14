@@ -7,7 +7,7 @@ spring:
   datasource:
     type: com.alibaba.druid.pool.DruidDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://rm-uf6160k88d3snm052.mysql.rds.aliyuncs.com:3306/smartguide_wechat?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8
+    url: jdbc:mysql://rm-uf6160k88d3snm052.mysql.rds.aliyuncs.com:3306/hazardous_wechat?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8
     username: hazardous
     password: t*zHgCpKd9V=7c
     druid:
