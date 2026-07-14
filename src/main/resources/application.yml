@@ -4,7 +4,7 @@
 # 启动时也可用 --spring.profiles.active=prod 覆盖
 # ========================================================================
 server:
-  port: 8083
+  port: 8080
   servlet:
     context-path: /hazardous
   tomcat:
