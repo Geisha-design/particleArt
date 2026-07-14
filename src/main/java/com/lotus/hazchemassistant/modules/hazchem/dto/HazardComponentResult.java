@@ -19,7 +19,7 @@ public class HazardComponentResult {
     @Schema(description = "质量比或体积比百分含量")
     private BigDecimal contentPercent;
 
-    @Schema(description = "前端展示标签", example = "已在目录")
+    @Schema(description = "前端展示标签", example = "已列入目录")
     private String statusLabel;
 
     @Schema(description = "前端标签颜色类型: blue/green/orange/red", example = "blue")

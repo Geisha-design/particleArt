@@ -176,7 +176,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         result.setName(resolveComponentName(component, matches));
         result.setCasNo(resolveComponentCasNo(component, matches));
         result.setContentPercent(component.getContentPercent());
-        result.setStatusLabel(matched ? "已在目录" : "目录未命中");
+        result.setStatusLabel(matched ? "已列入目录" : "未命中目录");
         result.setStatusType(matched ? "blue" : "orange");
         result.setMatchedCatalog(matched ? buildCatalogSummary(matches) : "未命中《危险化学品目录》");
         result.setCatalogMatches(mapCatalogMatches(matches));
@@ -263,7 +263,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         }
 
         BigDecimal listedTotalPercent = componentResults.stream()
-                .filter(item -> "已在目录".equals(item.getStatusLabel()))
+                .filter(item -> "已列入目录".equals(item.getStatusLabel()))
                 .map(HazardComponentResult::getContentPercent)
                 .filter(value -> value != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
