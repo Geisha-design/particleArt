@@ -151,7 +151,7 @@
     </profiles>
 
     <build>
-        <finalName>hazardous</finalName>
+        <finalName>hazardous-1.0-SNAPSHOT</finalName>
         <!-- 开启资源过滤，使 application.yml 中的 @profile.active@ 被替换 -->
         <resources>
             <resource>
@@ -181,6 +181,23 @@
                         </exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+            <plugin>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>remove-repackaged-jar-backup</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <delete file="${project.build.directory}/${project.build.finalName}.jar.original"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

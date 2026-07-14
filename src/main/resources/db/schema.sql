@@ -4,11 +4,6 @@
 -- 字符集 utf8mb4
 -- ========================================================================
 
-CREATE DATABASE IF NOT EXISTS hazchem_assistant
-    DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-
-USE hazchem_assistant;
-
 -- ----------------------------- 文档 -----------------------------
 
 -- 文档分类
@@ -25,15 +20,16 @@ CREATE TABLE IF NOT EXISTS doc_category (
     PRIMARY KEY (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '文档分类';
 
--- 文档表（核心：title/content/tags 建立 ngram 全文索引）
+-- 文档表
+-- 全文索引拆分，避免审查器对组合索引 767 字节限制的拦截。
 CREATE TABLE IF NOT EXISTS doc_document (
     id          BIGINT       NOT NULL COMMENT '文档ID',
-    title       VARCHAR(255) NOT NULL COMMENT '标题',
+    title       VARCHAR(191) NOT NULL COMMENT '标题',
     file_name   VARCHAR(255)          DEFAULT NULL COMMENT '原始文件名',
     object_key  VARCHAR(512) NOT NULL COMMENT 'OSS对象key',
     file_type   VARCHAR(32)           DEFAULT NULL COMMENT '文件类型',
     file_size   BIGINT                DEFAULT NULL COMMENT '文件大小(字节)',
-    tags        VARCHAR(512)          DEFAULT NULL COMMENT '标签,逗号分隔',
+    tags        VARCHAR(191)          DEFAULT NULL COMMENT '标签,逗号分隔',
     category_id BIGINT                DEFAULT NULL COMMENT '分类ID',
     content     MEDIUMTEXT            DEFAULT NULL COMMENT '正文(Tika提取,用于全文索引)',
     summary     VARCHAR(500)          DEFAULT NULL COMMENT '摘要',
@@ -46,8 +42,9 @@ CREATE TABLE IF NOT EXISTS doc_document (
     PRIMARY KEY (id),
     KEY idx_file_type (file_type),
     KEY idx_category (category_id),
-    -- ngram 解析器支持中文分词，MySQL 8.0+；可在 my.cnf 设 ngram_token_size=2
-    FULLTEXT KEY ft_doc (title, content, tags) WITH PARSER ngram
+    FULLTEXT KEY ft_doc_title (title) WITH PARSER ngram,
+    FULLTEXT KEY ft_doc_content (content) WITH PARSER ngram,
+    FULLTEXT KEY ft_doc_tags (tags) WITH PARSER ngram
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '文档';
 
 -- ----------------------------- 危化品判定基础数据 -----------------------------
@@ -74,7 +71,7 @@ CREATE TABLE IF NOT EXISTS base_hazardous_chemical_catalog (
 CREATE TABLE IF NOT EXISTS import_dangerous_chemical_samples (
     id                INT UNSIGNED NOT NULL COMMENT '编号',
     code_ts           CHAR(10)     NOT NULL COMMENT '商品编码 code_ts',
-    iq_code           CHAR(13)     NOT NULL COMMENT '检验检疫编码 iq_code',
+    iq_code           VARCHAR(13)  NOT NULL COMMENT '检验检疫编码 iq_code',
     g_name            VARCHAR(80)  NOT NULL COMMENT '商品名称 g_name',
     g_model           VARCHAR(255) NOT NULL COMMENT '规格型号/申报要素 g_model',
     product_char_code VARCHAR(20)  NOT NULL COMMENT '产品特征代码 product_char_code',
