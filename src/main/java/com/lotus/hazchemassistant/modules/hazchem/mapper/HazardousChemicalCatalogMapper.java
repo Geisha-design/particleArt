@@ -19,7 +19,17 @@ public interface HazardousChemicalCatalogMapper extends BaseMapper<HazardousChem
               (
                 #{chemicalName} IS NOT NULL
                 AND #{chemicalName} != ''
-                AND REPLACE(REPLACE(REPLACE(REPLACE(TRIM(chemical_name), ' ', ''), '　', ''), '（', '('), '）', ')') = #{chemicalName}
+                AND (
+                  REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(chemical_name), ' ', ''), '　', ''), '（', '('), '）', ')'), '［', '['), '］', ']') = #{chemicalName}
+                  OR LEFT(
+                    REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(chemical_name), ' ', ''), '　', ''), '（', '('), '）', ')'), '［', '['), '］', ']'),
+                    CHAR_LENGTH(#{chemicalName}) + 1
+                  ) = CONCAT(#{chemicalName}, '[')
+                  OR LEFT(
+                    REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(chemical_name), ' ', ''), '　', ''), '（', '('), '）', ')'), '［', '['), '］', ']'),
+                    CHAR_LENGTH(#{chemicalName}) + 1
+                  ) = CONCAT(#{chemicalName}, '【')
+                )
               )
               OR
               (

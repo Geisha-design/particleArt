@@ -12,6 +12,7 @@ import com.lotus.hazchemassistant.modules.hazchem.dto.PureSearchRequest;
 import com.lotus.hazchemassistant.modules.hazchem.entity.HazardousChemicalCatalog;
 import com.lotus.hazchemassistant.modules.hazchem.mapper.HazardousChemicalCatalogMapper;
 import com.lotus.hazchemassistant.modules.hazchem.mapper.ImportDangerousChemicalSampleMapper;
+import com.lotus.hazchemassistant.util.HazardousChemicalNameHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -74,7 +75,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         if (matched) {
             HazardousChemicalCatalog first = matches.get(0);
             if (StringUtils.hasText(first.getChemicalName())) {
-                decision.setTitle(first.getChemicalName());
+                decision.setTitle(HazardousChemicalNameHelper.toDisplayName(first.getChemicalName()));
             }
             decision.setCasNo(first.getCasNo());
             decision.setHsCode(first.getHscode());
