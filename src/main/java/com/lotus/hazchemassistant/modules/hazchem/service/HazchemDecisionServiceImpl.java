@@ -290,12 +290,12 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
                 new HazardAnnouncement(
                         "海关总署公告2020年第129号 - 关于进出口危险化学品及其包装检验监管有关问题的公告",
                         "海关总署",
-                        "http://www.customs.gov.cn/customs/2020-12/22/article_2025121221010462692.html"
+                        "/hazchem/announcements/2020-129/file"
                 ),
                 new HazardAnnouncement(
                         "海关总署公告2023年第29号 - 关于进一步加强进口危险化学品检验监管的公告",
                         "海关总署",
-                        "http://www.customs.gov.cn/customs/2023-04/10/article_2025121221015487517.html"
+                        "/hazchem/announcements/2023-29/file"
                 )
         );
     }
