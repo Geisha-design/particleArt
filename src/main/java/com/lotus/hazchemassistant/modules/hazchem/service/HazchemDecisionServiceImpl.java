@@ -203,11 +203,11 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     }
 
     private String resolveComponentName(MixtureComponentRequest component, List<HazardousChemicalCatalog> matches) {
+        if (!matches.isEmpty() && StringUtils.hasText(matches.get(0).getChemicalName())) {
+            return HazardousChemicalNameHelper.toDisplayName(matches.get(0).getChemicalName());
+        }
         if (StringUtils.hasText(component.getName())) {
             return component.getName().trim();
-        }
-        if (!matches.isEmpty()) {
-            return matches.get(0).getChemicalName();
         }
         return "未填写成分名";
     }
