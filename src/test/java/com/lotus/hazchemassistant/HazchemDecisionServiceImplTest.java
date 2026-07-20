@@ -3,6 +3,7 @@ package com.lotus.hazchemassistant;
 import com.lotus.hazchemassistant.modules.hazchem.dto.HazardDecision;
 import com.lotus.hazchemassistant.modules.hazchem.dto.MixtureComponentRequest;
 import com.lotus.hazchemassistant.modules.hazchem.dto.MixtureSearchRequest;
+import com.lotus.hazchemassistant.modules.hazchem.dto.PureSearchRequest;
 import com.lotus.hazchemassistant.modules.hazchem.entity.HazardousChemicalCatalog;
 import com.lotus.hazchemassistant.modules.hazchem.mapper.HazardousChemicalCatalogMapper;
 import com.lotus.hazchemassistant.modules.hazchem.mapper.ImportDangerousChemicalSampleMapper;
@@ -15,19 +16,67 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class HazchemDecisionServiceImplTest {
 
     private HazardousChemicalCatalogMapper catalogMapper;
+    private ImportDangerousChemicalSampleMapper importSampleMapper;
     private HazchemDecisionServiceImpl service;
 
     @BeforeEach
     void setUp() {
         catalogMapper = mock(HazardousChemicalCatalogMapper.class);
-        ImportDangerousChemicalSampleMapper importSampleMapper = mock(ImportDangerousChemicalSampleMapper.class);
+        importSampleMapper = mock(ImportDangerousChemicalSampleMapper.class);
         service = new HazchemDecisionServiceImpl(catalogMapper, importSampleMapper);
+    }
+
+    @Test
+    void pureCatalogHitDoesNotQueryImportDeclarations() {
+        HazardousChemicalCatalog match = new HazardousChemicalCatalog();
+        match.setChemicalName("苯");
+        match.setCasNo("71-43-2");
+        when(catalogMapper.findExactMatches(any(), nullable(String.class), anyInt()))
+                .thenReturn(List.of(match));
+
+        HazardDecision decision = service.searchPure(pureRequest("苯"));
+
+        assertEquals("danger", decision.getStatus());
+        assertEquals("已列入目录", decision.getRiskLevel());
+        assertEquals("该商品已被列入《危险化学品目录》，请按照要求规范申报", decision.getConclusion());
+        verify(importSampleMapper, never()).countByProductName(any());
+    }
+
+    @Test
+    void pureCatalogMissUsesExactProductNameImportDeclarationMatch() {
+        when(catalogMapper.findExactMatches(any(), nullable(String.class), anyInt()))
+                .thenReturn(List.of());
+        when(importSampleMapper.countByProductName("测试商品")).thenReturn(3);
+
+        HazardDecision decision = service.searchPure(pureRequest(" 测试 商品 "));
+
+        assertEquals("danger", decision.getStatus());
+        assertEquals("涉危风险较高", decision.getRiskLevel());
+        assertEquals("该商品涉危风险较高，请按照要求规范申报。", decision.getConclusion());
+        assertEquals("未命中《危险化学品目录》；商品名称命中历年进口报关单数据3条", decision.getMatchedCatalog());
+        verify(importSampleMapper).countByProductName("测试商品");
+    }
+
+    @Test
+    void pureReturnsUnknownWhenCatalogAndImportDeclarationsMiss() {
+        when(catalogMapper.findExactMatches(any(), nullable(String.class), anyInt()))
+                .thenReturn(List.of());
+
+        HazardDecision decision = service.searchPure(pureRequest("普通商品"));
+
+        assertEquals("unknown", decision.getStatus());
+        assertEquals("未命中数据库", decision.getRiskLevel());
+        assertEquals("未找到相关资料", decision.getConclusion());
+        assertEquals("未命中《危险化学品目录》及历年进口报关单数据", decision.getMatchedCatalog());
     }
 
     @Test
@@ -59,6 +108,12 @@ class HazchemDecisionServiceImplTest {
         MixtureSearchRequest request = new MixtureSearchRequest();
         request.setProductName("测试商品");
         request.setComponents(List.of(component));
+        return request;
+    }
+
+    private PureSearchRequest pureRequest(String keyword) {
+        PureSearchRequest request = new PureSearchRequest();
+        request.setKeyword(keyword);
         return request;
     }
 }

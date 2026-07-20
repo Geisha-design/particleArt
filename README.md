@@ -115,8 +115,9 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 判定逻辑：
 
 - `keyword` 与 `base_hazardous_chemical_catalog.chemical_name` 或 `chemical_alias` 中的某个别名标准化后完全一致，或与 `cas_no` 完全一致：返回“该商品已被列入《危险化学品目录》，请按照要求规范申报”。
-- 未命中目录：返回“未找到相关资料”。
-- 两类结果均返回海关总署 2020 年第 129 号公告、2023 年第 29 号公告及申报提示。
+- 未命中目录时，以标准化后的商品名称与 `import_dangerous_chemical_samples.g_name` 精确比对；命中历年进口报关单数据：返回“该商品涉危风险较高，请按照要求规范申报。”。
+- 目录和历年进口报关单数据均未命中：返回“未找到相关资料”。
+- 所有结果均返回海关总署 2020 年第 129 号公告、2023 年第 29 号公告及申报提示。
 
 ### 混合物查询
 

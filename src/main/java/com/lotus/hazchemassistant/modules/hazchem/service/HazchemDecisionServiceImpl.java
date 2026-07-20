@@ -38,12 +38,16 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
 
     private static final String CATALOG_SOURCE = "危险化学品目录（2015版，含2026年第3号公告新增条目）";
+    private static final String IMPORT_DECLARATION_SOURCE = "历年进口报关单数据";
+    private static final String PURE_FALLBACK_SOURCE = CATALOG_SOURCE + " / " + IMPORT_DECLARATION_SOURCE;
     private static final String MIXTURE_SOURCE = "历年进口报关单数据 / 危险化学品目录";
 
     private static final String PURE_HIT_CONCLUSION =
             "该商品已被列入《危险化学品目录》，请按照要求规范申报";
     private static final String PURE_MISS_CONCLUSION =
             "未找到相关资料";
+    private static final String PURE_DECLARATION_HIT_CONCLUSION =
+            "该商品涉危风险较高，请按照要求规范申报。";
     private static final String MIXTURE_HIGH_RISK_CONCLUSION =
             "该商品涉危风险较高，请按照要求规范申报。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式的危险特性分类鉴别报告。";
     private static final String MIXTURE_UNKNOWN_CONCLUSION =
@@ -62,17 +66,22 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         List<HazardousChemicalCatalog> matches = catalogMapper.findExactMatches(
                 normalizedName, normalizedCasNo, MAX_MATCHES);
 
-        boolean matched = !matches.isEmpty();
+        boolean catalogMatched = !matches.isEmpty();
+        int declarationSampleCount = catalogMatched
+                ? 0
+                : importSampleMapper.countByProductName(normalizedName);
+        boolean declarationMatched = declarationSampleCount > 0;
+
         HazardDecision decision = baseDecision("pure", rawKeyword);
-        decision.setStatus(matched ? "danger" : "unknown");
-        decision.setRiskLevel(matched ? "已列入目录" : "未命中目录");
-        decision.setConclusion(matched ? PURE_HIT_CONCLUSION : PURE_MISS_CONCLUSION);
-        decision.setSource(CATALOG_SOURCE);
-        decision.setMatchedCatalog(matched ? buildCatalogSummary(matches) : "未命中《危险化学品目录》");
+        decision.setStatus(catalogMatched || declarationMatched ? "danger" : "unknown");
+        decision.setRiskLevel(resolvePureRiskLevel(catalogMatched, declarationMatched));
+        decision.setConclusion(resolvePureConclusion(catalogMatched, declarationMatched));
+        decision.setSource(catalogMatched ? CATALOG_SOURCE : PURE_FALLBACK_SOURCE);
+        decision.setMatchedCatalog(buildPureMatchSummary(matches, declarationSampleCount));
         decision.setDeclarationTips(commonDeclarationTips(false));
         decision.setAnnouncements(commonAnnouncements());
 
-        if (matched) {
+        if (catalogMatched) {
             HazardousChemicalCatalog first = matches.get(0);
             if (StringUtils.hasText(first.getChemicalName())) {
                 decision.setTitle(HazardousChemicalNameHelper.toDisplayName(first.getChemicalName()));
@@ -81,6 +90,31 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
             decision.setHsCode(first.getHscode());
         }
         return decision;
+    }
+
+    private String resolvePureRiskLevel(boolean catalogMatched, boolean declarationMatched) {
+        if (catalogMatched) {
+            return "已列入目录";
+        }
+        return declarationMatched ? "涉危风险较高" : "未命中数据库";
+    }
+
+    private String resolvePureConclusion(boolean catalogMatched, boolean declarationMatched) {
+        if (catalogMatched) {
+            return PURE_HIT_CONCLUSION;
+        }
+        return declarationMatched ? PURE_DECLARATION_HIT_CONCLUSION : PURE_MISS_CONCLUSION;
+    }
+
+    private String buildPureMatchSummary(List<HazardousChemicalCatalog> matches, int declarationSampleCount) {
+        if (!matches.isEmpty()) {
+            return buildCatalogSummary(matches);
+        }
+        if (declarationSampleCount > 0) {
+            return "未命中《危险化学品目录》；商品名称命中历年进口报关单数据"
+                    + declarationSampleCount + "条";
+        }
+        return "未命中《危险化学品目录》及历年进口报关单数据";
     }
 
     @Override

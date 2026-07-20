@@ -14,6 +14,15 @@ public interface ImportDangerousChemicalSampleMapper extends BaseMapper<ImportDa
     @Select("""
             SELECT COUNT(1)
             FROM import_dangerous_chemical_samples
+            WHERE #{productName} IS NOT NULL
+              AND #{productName} != ''
+              AND REPLACE(REPLACE(REPLACE(REPLACE(TRIM(g_name), ' ', ''), '　', ''), '（', '('), '）', ')') = #{productName}
+            """)
+    int countByProductName(@Param("productName") String productName);
+
+    @Select("""
+            SELECT COUNT(1)
+            FROM import_dangerous_chemical_samples
             WHERE
               (
                 #{productName} IS NOT NULL
