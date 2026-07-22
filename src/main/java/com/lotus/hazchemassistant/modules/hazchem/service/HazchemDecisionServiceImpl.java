@@ -217,7 +217,9 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     }
 
     private List<HazardousChemicalCatalog> findComponentMatches(MixtureComponentRequest component) {
-        String normalizedName = normalizeName(component.getName());
+        String normalizedName = isExpandablePolystyreneKeyword(component.getName())
+                ? EXPANDABLE_POLYSTYRENE_CATALOG_NAME
+                : normalizeName(component.getName());
         String normalizedCasNo = normalizeCasNo(component.getCasNo());
         return catalogMapper.findExactMatches(normalizedName, normalizedCasNo, MAX_MATCHES);
     }
@@ -255,6 +257,9 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     }
 
     private String resolveComponentName(MixtureComponentRequest component, List<HazardousChemicalCatalog> matches) {
+        if (!matches.isEmpty() && isExpandablePolystyreneKeyword(component.getName())) {
+            return EXPANDABLE_POLYSTYRENE_DISPLAY_NAME;
+        }
         if (!matches.isEmpty() && StringUtils.hasText(matches.get(0).getChemicalName())) {
             return HazardousChemicalNameHelper.toDisplayName(matches.get(0).getChemicalName());
         }

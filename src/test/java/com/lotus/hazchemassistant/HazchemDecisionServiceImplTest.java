@@ -119,6 +119,30 @@ class HazchemDecisionServiceImplTest {
     }
 
     @Test
+    void mixtureMapsExpandablePolystyreneDescriptionToCatalogEntry() {
+        when(catalogMapper.findExactMatches(any(), any(), anyInt()))
+                .thenReturn(List.of(expandablePolystyreneCatalogMatch()));
+
+        HazardDecision decision = service.searchMixture(
+                mixtureRequest("白色可发泡级聚苯乙烯颗粒"));
+
+        assertExpandablePolystyreneComponentHit(decision);
+        verify(catalogMapper).findExactMatches(eq("聚苯乙烯珠体"), isNull(), eq(20));
+    }
+
+    @Test
+    void mixtureMapsEpsComponentToCatalogEntryIgnoringCase() {
+        when(catalogMapper.findExactMatches(any(), any(), anyInt()))
+                .thenReturn(List.of(expandablePolystyreneCatalogMatch()));
+
+        for (String keyword : List.of("EPS", "eps", "Eps")) {
+            assertExpandablePolystyreneComponentHit(service.searchMixture(mixtureRequest(keyword)));
+        }
+
+        verify(catalogMapper, times(3)).findExactMatches(eq("聚苯乙烯珠体"), isNull(), eq(20));
+    }
+
+    @Test
     void mixtureKeepsEnteredNameWhenComponentDoesNotMatch() {
         when(catalogMapper.findExactMatches(any(), any(), anyInt())).thenReturn(List.of());
 
@@ -149,6 +173,13 @@ class HazchemDecisionServiceImplTest {
         assertEquals("danger", decision.getStatus());
         assertEquals("已列入目录", decision.getRiskLevel());
         assertEquals("该商品已被列入《危险化学品目录》，请按照要求规范申报", decision.getConclusion());
+    }
+
+    private void assertExpandablePolystyreneComponentHit(HazardDecision decision) {
+        assertEquals("danger", decision.getStatus());
+        assertEquals("可发性聚苯乙烯珠体", decision.getComponents().get(0).getName());
+        assertEquals("已列入目录", decision.getComponents().get(0).getStatusLabel());
+        assertEquals("blue", decision.getComponents().get(0).getStatusType());
     }
 
     private PureSearchRequest pureRequest(String keyword) {
