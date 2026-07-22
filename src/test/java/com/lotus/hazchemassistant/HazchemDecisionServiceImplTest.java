@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -149,6 +150,7 @@ class HazchemDecisionServiceImplTest {
         HazardDecision decision = service.searchMixture(mixtureRequest("自定义成分"));
 
         assertEquals("自定义成分", decision.getComponents().get(0).getName());
+        assertNull(decision.getComponents().get(0).getCasNo());
     }
 
     private MixtureSearchRequest mixtureRequest(String componentName) {

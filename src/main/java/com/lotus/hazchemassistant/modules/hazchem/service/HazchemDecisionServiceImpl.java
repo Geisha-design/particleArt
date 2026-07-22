@@ -276,7 +276,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         if (!matches.isEmpty() && StringUtils.hasText(matches.get(0).getCasNo())) {
             return matches.get(0).getCasNo();
         }
-        return "待补充";
+        return null;
     }
 
     private String buildCatalogSummary(List<HazardousChemicalCatalog> matches) {
