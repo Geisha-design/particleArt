@@ -16,9 +16,12 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,6 +83,29 @@ class HazchemDecisionServiceImplTest {
     }
 
     @Test
+    void pureMapsExpandablePolystyreneDescriptionToCatalogEntry() {
+        when(catalogMapper.findExactMatches(any(), nullable(String.class), anyInt()))
+                .thenReturn(List.of(expandablePolystyreneCatalogMatch()));
+
+        HazardDecision decision = service.searchPure(pureRequest("白色可发泡级聚苯乙烯颗粒"));
+
+        assertExpandablePolystyreneHit(decision);
+        verify(catalogMapper).findExactMatches(eq("聚苯乙烯珠体"), isNull(), eq(20));
+    }
+
+    @Test
+    void pureMapsEpsToCatalogEntryIgnoringCase() {
+        when(catalogMapper.findExactMatches(any(), nullable(String.class), anyInt()))
+                .thenReturn(List.of(expandablePolystyreneCatalogMatch()));
+
+        for (String keyword : List.of("EPS", "eps", "Eps")) {
+            assertExpandablePolystyreneHit(service.searchPure(pureRequest(keyword)));
+        }
+
+        verify(catalogMapper, times(3)).findExactMatches(eq("聚苯乙烯珠体"), isNull(), eq(20));
+    }
+
+    @Test
     void mixtureUsesQualifiedCatalogNameWhenComponentMatches() {
         HazardousChemicalCatalog match = new HazardousChemicalCatalog();
         match.setChemicalName("叠氮化铅[含水或水加乙醇≥20%]");
@@ -109,6 +135,20 @@ class HazchemDecisionServiceImplTest {
         request.setProductName("测试商品");
         request.setComponents(List.of(component));
         return request;
+    }
+
+    private HazardousChemicalCatalog expandablePolystyreneCatalogMatch() {
+        HazardousChemicalCatalog match = new HazardousChemicalCatalog();
+        match.setSerialNo(1228);
+        match.setChemicalName("聚苯乙烯珠体[可发性的]");
+        return match;
+    }
+
+    private void assertExpandablePolystyreneHit(HazardDecision decision) {
+        assertEquals("可发性聚苯乙烯珠体", decision.getTitle());
+        assertEquals("danger", decision.getStatus());
+        assertEquals("已列入目录", decision.getRiskLevel());
+        assertEquals("该商品已被列入《危险化学品目录》，请按照要求规范申报", decision.getConclusion());
     }
 
     private PureSearchRequest pureRequest(String keyword) {

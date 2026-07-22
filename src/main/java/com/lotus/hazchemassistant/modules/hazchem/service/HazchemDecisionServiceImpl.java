@@ -54,6 +54,8 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
             "未在数据库找到相关资料。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式危险特性分类鉴别报告";
     private static final String MIXTURE_70_PERCENT_TIP =
             "温馨提示：主要成分均列入《危险化学品目录》的危险化学品，并且主要成分质量比或体积比之和不小于70%的混合物，视其为危险化学品。";
+    private static final String EXPANDABLE_POLYSTYRENE_CATALOG_NAME = "聚苯乙烯珠体";
+    private static final String EXPANDABLE_POLYSTYRENE_DISPLAY_NAME = "可发性聚苯乙烯珠体";
 
     private final HazardousChemicalCatalogMapper catalogMapper;
     private final ImportDangerousChemicalSampleMapper importSampleMapper;
@@ -61,7 +63,10 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     @Override
     public HazardDecision searchPure(PureSearchRequest request) {
         String rawKeyword = trimToEmpty(request.getKeyword());
-        String normalizedName = normalizeName(rawKeyword);
+        boolean expandablePolystyrene = isExpandablePolystyreneKeyword(rawKeyword);
+        String normalizedName = expandablePolystyrene
+                ? EXPANDABLE_POLYSTYRENE_CATALOG_NAME
+                : normalizeName(rawKeyword);
         String normalizedCasNo = normalizeCasNo(rawKeyword);
         List<HazardousChemicalCatalog> matches = catalogMapper.findExactMatches(
                 normalizedName, normalizedCasNo, MAX_MATCHES);
@@ -72,7 +77,9 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
                 : importSampleMapper.countByProductName(normalizedName);
         boolean declarationMatched = declarationSampleCount > 0;
 
-        HazardDecision decision = baseDecision("pure", rawKeyword);
+        HazardDecision decision = baseDecision("pure", expandablePolystyrene
+                ? EXPANDABLE_POLYSTYRENE_DISPLAY_NAME
+                : rawKeyword);
         decision.setStatus(catalogMatched || declarationMatched ? "danger" : "unknown");
         decision.setRiskLevel(resolvePureRiskLevel(catalogMatched, declarationMatched));
         decision.setConclusion(resolvePureConclusion(catalogMatched, declarationMatched));
@@ -83,13 +90,24 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
 
         if (catalogMatched) {
             HazardousChemicalCatalog first = matches.get(0);
-            if (StringUtils.hasText(first.getChemicalName())) {
+            if (expandablePolystyrene) {
+                decision.setTitle(EXPANDABLE_POLYSTYRENE_DISPLAY_NAME);
+            } else if (StringUtils.hasText(first.getChemicalName())) {
                 decision.setTitle(HazardousChemicalNameHelper.toDisplayName(first.getChemicalName()));
             }
             decision.setCasNo(first.getCasNo());
             decision.setHsCode(first.getHscode());
         }
         return decision;
+    }
+
+    private boolean isExpandablePolystyreneKeyword(String value) {
+        String normalized = normalizeName(value);
+        if (!StringUtils.hasText(normalized)) {
+            return false;
+        }
+        return "EPS".equalsIgnoreCase(normalized)
+                || (normalized.contains("可发") && normalized.contains("聚苯乙烯"));
     }
 
     private String resolvePureRiskLevel(boolean catalogMatched, boolean declarationMatched) {
