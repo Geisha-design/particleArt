@@ -18,11 +18,13 @@ import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -52,6 +54,25 @@ class SearchReportWorkbookBuilderTest {
             assertEquals("yyyy-mm-dd hh:mm:ss",
                     workbook.getSheet("搜索明细").getRow(1).getCell(1).getCellStyle().getDataFormatString());
             assertEquals(1, workbook.getSheet("组合成分明细").getLastRowNum());
+        }
+    }
+
+    @Test
+    void reportGenerationDoesNotReferencePoiOrAwt() throws Exception {
+        assertNoRuntimeReference(SearchReportWorkbookBuilder.class, "org/apache/poi/");
+        assertNoRuntimeReference(SearchReportWorkbookBuilder.class, "java/awt/");
+    }
+
+    private void assertNoRuntimeReference(Class<?> type, String forbiddenPackage) throws Exception {
+        String classResource = "/" + type.getName().replace('.', '/') + ".class";
+        try (var stream = type.getResourceAsStream(classResource)) {
+            assertNotNull(stream, "无法读取类文件：" + type.getName());
+            String bytecode = new String(stream.readAllBytes(), StandardCharsets.ISO_8859_1);
+            assertFalse(bytecode.contains(forbiddenPackage),
+                    () -> type.getName() + " 不应依赖 " + forbiddenPackage);
+        }
+        for (Class<?> nestedClass : type.getDeclaredClasses()) {
+            assertNoRuntimeReference(nestedClass, forbiddenPackage);
         }
     }
 
