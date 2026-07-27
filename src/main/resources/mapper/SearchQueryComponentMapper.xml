@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lotus.hazchemassistant.modules.searchstats.mapper.SearchQueryComponentMapper">
+    <select id="selectByRecordIds" resultType="com.lotus.hazchemassistant.modules.searchstats.dto.SearchComponentVO">
+        SELECT id, search_record_id, sort_no, component_name, cas_no, content_percent, matched, status_label
+        FROM search_query_component
+        WHERE deleted = 0
+          AND search_record_id IN
+          <foreach collection="recordIds" item="recordId" open="(" separator="," close=")">
+              #{recordId}
+          </foreach>
+        ORDER BY search_record_id, sort_no, id
+    </select>
+</mapper>

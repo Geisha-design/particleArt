@@ -12,6 +12,7 @@
 | 存储 | 阿里云 OSS SDK |
 | 搜索 | MySQL FULLTEXT (ngram 分词) |
 | 正文提取 | Apache Tika (PDF/Word/Excel 等) |
+| 报表导出 | Apache POI (XLSX) |
 | 接口文档 | Knife4j (OpenAPI3) |
 
 ## 分层架构
@@ -37,7 +38,10 @@ src/main/java/com/lotus/hazchemassistant
 ├── config        MyBatisPlus / Cors / Knife4j 配置
 ├── util          FullTextQueryHelper
 └── modules
-    ├── document   文档上传 / 全文搜索 / 下载 / 删除  ← 核心
+    ├── document   文档上传 / 全文搜索 / 下载 / 删除
+    ├── feedback   用户反馈采集
+    ├── hazchem    纯净物 / 混合物危化品判定
+    ├── searchstats 搜索内容采集 / 统计 / 报表导出
     └── oss        OSS 抽象 + 阿里云实现
 ```
 
@@ -73,6 +77,8 @@ OSS_ENDPOINT, OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_BUCKET, OSS_URL_PREF
 
 1. 建库并初始化：依次执行 `src/main/resources/db/schema.sql`、`data.sql`
    （MySQL 8.0+；中文分词建议在 `my.cnf` 设置 `ngram_token_size=2`）
+   已有数据库升级时，需执行 `schema.sql` 中的 `user_feedback` 建表语句，并执行
+   `src/main/resources/db/upgrade_search_statistics.sql` 创建搜索统计相关表。
 2. 启动本地 MySQL（Redis 当前仅作为可选业务缓存）
 3. 可选：配置 OSS 相关环境变量（不配置也可启动项目，但上传、下载、删除 OSS 文件功能不可用）
 
@@ -85,7 +91,7 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 ```
 
 4. `mvn spring-boot:run` 或 `mvn clean package -Pdev` 后运行 jar
-5. 访问接口文档：`http://localhost:8080/api/doc.html`
+5. 默认访问接口文档：`http://localhost:8083/hazardous/doc.html`
 
 ## 核心接口
 
@@ -95,14 +101,18 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 | POST | `/doc/search` | 全文搜索 |
 | GET  | `/doc/{id}/download-url` | 获取预签名下载地址 |
 | DELETE | `/doc/{id}` | 删除文档 |
-| POST | `/hazchem/pure/search` | 单质查询：按商品正式学名、别名或 CAS 号精确匹配《危险化学品目录》 |
+| POST | `/feedback` | 提交使用反馈；反馈内容必填，联系方式选填 |
+| POST | `/hazchem/pure/search` | 纯净物查询：按商品正式学名、别名或 CAS 号精确匹配《危险化学品目录》 |
 | POST | `/hazchem/mixture/search` | 混合物查询：按商品名称匹配历年进口报关单，按主要成分匹配《危险化学品目录》 |
+| POST | `/search-statistics/records` | 分页查询搜索记录与混合物成分明细 |
+| POST | `/search-statistics/overview` | 查询搜索次数、趋势、热门内容与热门组合 |
+| POST | `/search-statistics/export` | 按筛选条件导出 XLSX 统计报表，最多 20000 条 |
 
-> 注：`server.servlet.context-path=/api`，实际路径均带 `/api` 前缀。
+> 注：默认 `server.servlet.context-path=/hazardous`，实际路径均带 `/hazardous` 前缀。
 
 ## 危化品判定接口
 
-### 单质查询
+### 纯净物查询
 
 请求：
 
@@ -148,6 +158,37 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 
 - `base_hazardous_chemical_catalog`：危险化学品目录基础数据，可由仓库根目录 `base_hazardous_chemical_catalog*.sql` 导入。
 - `import_dangerous_chemical_samples`：历年进口报关单危险化学品样例，可由仓库根目录 `outputs/import_dangerous_chemicals_base.sql` 中同名表数据导入到当前业务库。
+
+## 搜索数据统计
+
+纯净物和混合物判定成功返回后，后台会以独立事务记录本次搜索；统计写入失败只记录错误日志，
+不影响原有判定结果返回。纯净物保存用户搜索关键词，混合物同时保存商品名称、成分名称、CAS 号、
+含量和原始输入顺序。规范化搜索键用于聚合重复内容，混合物组合在统计时不受成分输入顺序影响。
+
+统计相关表：
+
+- `search_query_record`：每次搜索的主记录、判定结果快照及规范化统计键。
+- `search_query_component`：混合物组合的逐项成分明细。
+
+三个后台接口使用相同的筛选请求，例如：
+
+```json
+{
+  "startDate": "2026-07-01",
+  "endDate": "2026-07-31",
+  "queryType": "mixture",
+  "resultStatus": "danger",
+  "keyword": "乙醇",
+  "current": 1,
+  "size": 20,
+  "topN": 10
+}
+```
+
+- 日期范围包含开始、结束当天；`queryType` 支持 `pure`、`mixture`，结果状态支持
+  `safe`、`warning`、`danger`、`unknown`。
+- 总览返回总搜索数、分类/状态计数、唯一搜索数、唯一组合数、每日趋势、热门搜索及热门组合。
+- Excel 报表包含“统计概览”“搜索明细”“组合成分明细”三个工作表；超过 20000 条时要求缩小筛选范围。
 
 ## 全文检索说明
 

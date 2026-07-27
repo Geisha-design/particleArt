@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lotus.hazchemassistant.modules.searchstats.mapper.SearchQueryRecordMapper">
+
+    <sql id="filterWhere">
+        r.deleted = 0
+        <if test="startTime != null">
+            AND r.create_time &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND r.create_time &lt; #{endTime}
+        </if>
+        <if test="queryType != null and queryType != ''">
+            AND r.query_type = #{queryType}
+        </if>
+        <if test="resultStatus != null and resultStatus != ''">
+            AND r.result_status = #{resultStatus}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (r.query_text LIKE CONCAT('%', #{keyword}, '%')
+                OR r.product_name LIKE CONCAT('%', #{keyword}, '%')
+                OR r.combination_summary LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </sql>
+
+    <sql id="recordColumns">
+        r.id, r.result_id, r.query_type, r.query_text, r.product_name,
+        r.combination_summary, r.component_count, r.result_title, r.result_status,
+        r.risk_level, r.matched_summary, r.source, r.create_time
+    </sql>
+
+    <select id="selectRecordPage" resultType="com.lotus.hazchemassistant.modules.searchstats.dto.SearchRecordVO">
+        SELECT <include refid="recordColumns"/>
+        FROM search_query_record r
+        WHERE <include refid="filterWhere"/>
+        ORDER BY r.create_time DESC, r.id DESC
+    </select>
+
+    <select id="selectCounts" resultType="com.lotus.hazchemassistant.modules.searchstats.dto.SearchStatisticsCountVO">
+        SELECT
+            COUNT(*) AS total_searches,
+            COALESCE(SUM(r.query_type = 'pure'), 0) AS pure_searches,
+            COALESCE(SUM(r.query_type = 'mixture'), 0) AS mixture_searches,
+            COALESCE(SUM(r.result_status = 'danger'), 0) AS danger_searches,
+            COALESCE(SUM(r.result_status = 'warning'), 0) AS warning_searches,
+            COALESCE(SUM(r.result_status = 'safe'), 0) AS safe_searches,
+            COALESCE(SUM(r.result_status = 'unknown'), 0) AS unknown_searches,
+            COUNT(DISTINCT r.search_key_hash) AS unique_searches,
+            COUNT(DISTINCT CASE WHEN r.query_type = 'mixture' THEN r.search_key_hash END) AS unique_combinations
+        FROM search_query_record r
+        WHERE <include refid="filterWhere"/>
+    </select>
+
+    <select id="selectTrend" resultType="com.lotus.hazchemassistant.modules.searchstats.dto.SearchTrendPoint">
+        SELECT DATE(r.create_time) AS date,
+               COUNT(*) AS total_count,
+               COALESCE(SUM(r.query_type = 'pure'), 0) AS pure_count,
+               COALESCE(SUM(r.query_type = 'mixture'), 0) AS mixture_count
+        FROM search_query_record r
+        WHERE <include refid="filterWhere"/>
+        GROUP BY DATE(r.create_time)
+        ORDER BY DATE(r.create_time)
+    </select>
+
+    <select id="selectTopSearches" resultType="com.lotus.hazchemassistant.modules.searchstats.dto.PopularSearchItem">
+        SELECT r.query_type, MAX(r.query_text) AS query_text, COUNT(*) AS search_count,
+               MAX(r.create_time) AS last_search_time
+        FROM search_query_record r
+        WHERE <include refid="filterWhere"/>
+        GROUP BY r.query_type, r.normalized_query_text
+        ORDER BY search_count DESC, last_search_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectTopCombinations" resultType="com.lotus.hazchemassistant.modules.searchstats.dto.PopularCombinationItem">
+        SELECT MAX(r.product_name) AS product_name, MAX(r.combination_summary) AS combination_summary,
+               MAX(r.component_count) AS component_count,
+               COUNT(*) AS search_count, MAX(r.create_time) AS last_search_time
+        FROM search_query_record r
+        WHERE <include refid="filterWhere"/>
+          AND r.query_type = 'mixture'
+        GROUP BY r.search_key_hash
+        ORDER BY search_count DESC, last_search_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectRecordsForExport" resultType="com.lotus.hazchemassistant.modules.searchstats.dto.SearchRecordVO">
+        SELECT <include refid="recordColumns"/>
+        FROM search_query_record r
+        WHERE <include refid="filterWhere"/>
+        ORDER BY r.create_time DESC, r.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

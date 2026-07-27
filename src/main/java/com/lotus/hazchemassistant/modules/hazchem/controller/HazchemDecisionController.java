@@ -5,10 +5,12 @@ import com.lotus.hazchemassistant.modules.hazchem.dto.HazardDecision;
 import com.lotus.hazchemassistant.modules.hazchem.dto.MixtureSearchRequest;
 import com.lotus.hazchemassistant.modules.hazchem.dto.PureSearchRequest;
 import com.lotus.hazchemassistant.modules.hazchem.service.HazchemDecisionService;
+import com.lotus.hazchemassistant.modules.searchstats.service.SearchQueryRecordingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -26,10 +28,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-@Tag(name = "危化品智能判定", description = "单质 / 混合物危化品目录与进口报关单数据比对")
+@Tag(name = "危化品智能判定", description = "纯净物 / 混合物危化品目录与进口报关单数据比对")
 @RestController
 @RequestMapping("/hazchem")
 @RequiredArgsConstructor
+@Slf4j
 public class HazchemDecisionController {
 
     private static final Map<String, String> ANNOUNCEMENT_FILES = Map.of(
@@ -38,17 +41,30 @@ public class HazchemDecisionController {
     );
 
     private final HazchemDecisionService hazchemDecisionService;
+    private final SearchQueryRecordingService searchQueryRecordingService;
 
-    @Operation(summary = "单质查询：优先匹配《危险化学品目录》，未命中时按商品名称匹配历年进口报关单")
+    @Operation(summary = "纯净物查询：优先匹配《危险化学品目录》，未命中时按商品名称匹配历年进口报关单")
     @PostMapping("/pure/search")
     public R<HazardDecision> searchPure(@Valid @RequestBody PureSearchRequest request) {
-        return R.success(hazchemDecisionService.searchPure(request));
+        HazardDecision decision = hazchemDecisionService.searchPure(request);
+        try {
+            searchQueryRecordingService.recordPure(request, decision);
+        } catch (Exception e) {
+            log.error("纯净物搜索记录写入失败，resultId={}", decision.getId(), e);
+        }
+        return R.success(decision);
     }
 
     @Operation(summary = "混合物查询：按商品名称匹配历年进口报关单，按主要成分匹配《危险化学品目录》")
     @PostMapping("/mixture/search")
     public R<HazardDecision> searchMixture(@Valid @RequestBody MixtureSearchRequest request) {
-        return R.success(hazchemDecisionService.searchMixture(request));
+        HazardDecision decision = hazchemDecisionService.searchMixture(request);
+        try {
+            searchQueryRecordingService.recordMixture(request, decision);
+        } catch (Exception e) {
+            log.error("混合物搜索记录写入失败，resultId={}", decision.getId(), e);
+        }
+        return R.success(decision);
     }
 
     @Operation(summary = "预览危化品申报相关公告 PDF")

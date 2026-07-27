@@ -24,6 +24,7 @@
         <knife4j.version>4.5.0</knife4j.version>
         <aliyun-oss.version>3.17.4</aliyun-oss.version>
         <hutool.version>5.8.27</hutool.version>
+        <poi.version>5.2.5</poi.version>
     </properties>
 
     <dependencies>
@@ -108,6 +109,13 @@
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
             <version>${hutool.version}</version>
+        </dependency>
+
+        <!-- 搜索统计报表导出 -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- Lombok -->

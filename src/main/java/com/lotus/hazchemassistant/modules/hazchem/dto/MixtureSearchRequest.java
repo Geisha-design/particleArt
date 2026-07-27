@@ -14,6 +14,7 @@ import java.util.List;
 public class MixtureSearchRequest {
 
     @NotBlank(message = "请输入商品名称")
+    @Size(max = 512, message = "商品名称不能超过512字")
     @Schema(description = "商品名称", example = "石油混合二甲苯")
     private String productName;
 
