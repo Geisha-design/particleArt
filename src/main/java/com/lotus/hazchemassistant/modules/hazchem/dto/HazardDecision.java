@@ -42,6 +42,9 @@ public class HazardDecision {
     @Schema(description = "命中依据摘要")
     private String matchedCatalog;
 
+    @Schema(description = "本次查询命中的目录档案")
+    private HazardCatalogMatch catalogMatch;
+
     @Schema(description = "混合物主要成分判定明细")
     private List<HazardComponentResult> components;
 

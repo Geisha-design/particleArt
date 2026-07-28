@@ -58,4 +58,12 @@ public interface HazardousChemicalCatalogMapper extends BaseMapper<HazardousChem
     List<HazardousChemicalCatalog> findExactMatches(@Param("chemicalName") String chemicalName,
                                                     @Param("casNo") String casNo,
                                                     @Param("limit") int limit);
+
+    @Select("""
+            SELECT id, serial_no, chemical_name, chemical_alias, cas_no, hscode, remark
+            FROM base_hazardous_chemical_catalog
+            WHERE INSTR(chemical_name, #{keyword}) > 0
+            ORDER BY serial_no ASC, id ASC
+            """)
+    List<HazardousChemicalCatalog> findChineseNameContains(@Param("keyword") String keyword);
 }

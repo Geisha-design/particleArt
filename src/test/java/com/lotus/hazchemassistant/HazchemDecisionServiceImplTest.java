@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class HazchemDecisionServiceImplTest {
@@ -44,7 +45,7 @@ class HazchemDecisionServiceImplTest {
         HazardousChemicalCatalog match = new HazardousChemicalCatalog();
         match.setChemicalName("苯");
         match.setCasNo("71-43-2");
-        when(catalogMapper.findExactMatches(any(), nullable(String.class), anyInt()))
+        when(catalogMapper.findChineseNameContains("苯"))
                 .thenReturn(List.of(match));
 
         HazardDecision decision = service.searchPure(pureRequest("苯"));
@@ -57,7 +58,7 @@ class HazchemDecisionServiceImplTest {
 
     @Test
     void pureCatalogMissUsesExactProductNameImportDeclarationMatch() {
-        when(catalogMapper.findExactMatches(any(), nullable(String.class), anyInt()))
+        when(catalogMapper.findChineseNameContains("测试商品"))
                 .thenReturn(List.of());
         when(importSampleMapper.countByProductName("测试商品")).thenReturn(3);
 
@@ -72,7 +73,7 @@ class HazchemDecisionServiceImplTest {
 
     @Test
     void pureReturnsUnknownWhenCatalogAndImportDeclarationsMiss() {
-        when(catalogMapper.findExactMatches(any(), nullable(String.class), anyInt()))
+        when(catalogMapper.findChineseNameContains("普通商品"))
                 .thenReturn(List.of());
 
         HazardDecision decision = service.searchPure(pureRequest("普通商品"));
@@ -104,6 +105,55 @@ class HazchemDecisionServiceImplTest {
         }
 
         verify(catalogMapper, times(3)).findExactMatches(eq("聚苯乙烯珠体"), isNull(), eq(20));
+    }
+
+    @Test
+    void pureSuggestionsReturnEveryChineseNameContainmentMatch() {
+        HazardousChemicalCatalog first = new HazardousChemicalCatalog();
+        first.setId(10L);
+        first.setChemicalName("无水甲醇");
+        first.setCasNo("67-56-1");
+        HazardousChemicalCatalog second = new HazardousChemicalCatalog();
+        second.setId(11L);
+        second.setChemicalName("甲醇溶液");
+        second.setCasNo("67-56-1");
+        when(catalogMapper.findChineseNameContains("甲醇")).thenReturn(List.of(first, second));
+
+        var suggestions = service.suggestPureCatalog("甲醇");
+
+        assertEquals(2, suggestions.size());
+        assertEquals("无水甲醇", suggestions.get(0).getChemicalName());
+        assertEquals("甲醇溶液", suggestions.get(1).getChemicalName());
+        verify(catalogMapper).findChineseNameContains("甲醇");
+    }
+
+    @Test
+    void pureSuggestionsDoNotFuzzyMatchEnglishOrNumbers() {
+        assertEquals(List.of(), service.suggestPureCatalog("methanol"));
+        assertEquals(List.of(), service.suggestPureCatalog("67-56-1"));
+
+        verifyNoInteractions(catalogMapper);
+    }
+
+    @Test
+    void selectedCatalogRecordLoadsThatExactArchive() {
+        HazardousChemicalCatalog selected = new HazardousChemicalCatalog();
+        selected.setId(42L);
+        selected.setChemicalName("无水甲醇");
+        selected.setCasNo("67-56-1");
+        selected.setHscode("2905110000");
+        when(catalogMapper.selectById(42L)).thenReturn(selected);
+        PureSearchRequest request = pureRequest("甲醇");
+        request.setCatalogId(42L);
+
+        HazardDecision decision = service.searchPure(request);
+
+        assertEquals("无水甲醇", decision.getTitle());
+        assertEquals("67-56-1", decision.getCasNo());
+        assertEquals("无水甲醇", decision.getCatalogMatch().getChemicalName());
+        assertEquals("67-56-1", decision.getCatalogMatch().getCasNo());
+        verify(catalogMapper).selectById(42L);
+        verify(importSampleMapper, never()).countByProductName(any());
     }
 
     @Test

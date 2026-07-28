@@ -1,6 +1,7 @@
 package com.lotus.hazchemassistant.modules.hazchem.controller;
 
 import com.lotus.hazchemassistant.common.result.R;
+import com.lotus.hazchemassistant.modules.hazchem.dto.HazardCatalogMatch;
 import com.lotus.hazchemassistant.modules.hazchem.dto.HazardDecision;
 import com.lotus.hazchemassistant.modules.hazchem.dto.MixtureSearchRequest;
 import com.lotus.hazchemassistant.modules.hazchem.dto.PureSearchRequest;
@@ -23,8 +24,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.io.IOException;
+import java.util.List;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
@@ -53,6 +56,12 @@ public class HazchemDecisionController {
             log.error("纯净物搜索记录写入失败，resultId={}", decision.getId(), e);
         }
         return R.success(decision);
+    }
+
+    @Operation(summary = "纯净物品名联想：仅中文关键词按目录品名包含匹配")
+    @GetMapping("/pure/suggestions")
+    public R<List<HazardCatalogMatch>> suggestPureCatalog(@RequestParam(required = false) String keyword) {
+        return R.success(hazchemDecisionService.suggestPureCatalog(keyword));
     }
 
     @Operation(summary = "混合物查询：按商品名称匹配历年进口报关单，按主要成分匹配《危险化学品目录》")

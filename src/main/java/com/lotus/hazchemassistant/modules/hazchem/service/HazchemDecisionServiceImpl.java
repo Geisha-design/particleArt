@@ -68,8 +68,8 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
                 ? EXPANDABLE_POLYSTYRENE_CATALOG_NAME
                 : normalizeName(rawKeyword);
         String normalizedCasNo = normalizeCasNo(rawKeyword);
-        List<HazardousChemicalCatalog> matches = catalogMapper.findExactMatches(
-                normalizedName, normalizedCasNo, MAX_MATCHES);
+        List<HazardousChemicalCatalog> matches = findPureMatches(
+                request.getCatalogId(), normalizedName, normalizedCasNo, expandablePolystyrene);
 
         boolean catalogMatched = !matches.isEmpty();
         int declarationSampleCount = catalogMatched
@@ -97,8 +97,35 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
             }
             decision.setCasNo(first.getCasNo());
             decision.setHsCode(first.getHscode());
+            decision.setCatalogMatch(mapCatalogMatch(first));
         }
         return decision;
+    }
+
+    @Override
+    public List<HazardCatalogMatch> suggestPureCatalog(String keyword) {
+        String normalizedKeyword = normalizeName(keyword);
+        if (!isChineseOnlyKeyword(normalizedKeyword)) {
+            return List.of();
+        }
+        return mapCatalogMatches(catalogMapper.findChineseNameContains(normalizedKeyword));
+    }
+
+    private List<HazardousChemicalCatalog> findPureMatches(Long catalogId,
+                                                            String normalizedName,
+                                                            String normalizedCasNo,
+                                                            boolean preserveSpecialExactMatch) {
+        if (catalogId != null) {
+            HazardousChemicalCatalog selectedRecord = catalogMapper.selectById(catalogId);
+            if (selectedRecord == null) {
+                throw new BizException(ResultCode.NOT_FOUND.getCode(), "所选危险化学品目录记录不存在");
+            }
+            return List.of(selectedRecord);
+        }
+        if (!preserveSpecialExactMatch && isChineseOnlyKeyword(normalizedName)) {
+            return catalogMapper.findChineseNameContains(normalizedName);
+        }
+        return catalogMapper.findExactMatches(normalizedName, normalizedCasNo, MAX_MATCHES);
     }
 
     private boolean isExpandablePolystyreneKeyword(String value) {
@@ -108,6 +135,12 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         }
         return "EPS".equalsIgnoreCase(normalized)
                 || (normalized.contains("可发") && normalized.contains("聚苯乙烯"));
+    }
+
+    private boolean isChineseOnlyKeyword(String value) {
+        return StringUtils.hasText(value)
+                && value.codePoints().allMatch(codePoint ->
+                Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN);
     }
 
     private String resolvePureRiskLevel(boolean catalogMatched, boolean declarationMatched) {
