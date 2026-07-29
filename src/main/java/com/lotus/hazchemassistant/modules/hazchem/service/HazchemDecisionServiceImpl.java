@@ -108,7 +108,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         if (!isChineseOnlyKeyword(normalizedKeyword)) {
             return List.of();
         }
-        return mapCatalogMatches(catalogMapper.findChineseNameContains(normalizedKeyword));
+        return mapCatalogMatches(catalogMapper.findChineseNameOrAliasContains(normalizedKeyword));
     }
 
     private List<HazardousChemicalCatalog> findPureMatches(Long catalogId,
@@ -123,7 +123,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
             return List.of(selectedRecord);
         }
         if (!preserveSpecialExactMatch && isChineseOnlyKeyword(normalizedName)) {
-            return catalogMapper.findChineseNameContains(normalizedName);
+            return catalogMapper.findChineseNameOrAliasContains(normalizedName);
         }
         return catalogMapper.findExactMatches(normalizedName, normalizedCasNo, MAX_MATCHES);
     }

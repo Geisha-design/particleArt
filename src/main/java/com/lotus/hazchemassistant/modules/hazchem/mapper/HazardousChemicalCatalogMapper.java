@@ -63,7 +63,8 @@ public interface HazardousChemicalCatalogMapper extends BaseMapper<HazardousChem
             SELECT id, serial_no, chemical_name, chemical_alias, cas_no, hscode, remark
             FROM base_hazardous_chemical_catalog
             WHERE INSTR(chemical_name, #{keyword}) > 0
+               OR (chemical_alias IS NOT NULL AND INSTR(chemical_alias, #{keyword}) > 0)
             ORDER BY serial_no ASC, id ASC
             """)
-    List<HazardousChemicalCatalog> findChineseNameContains(@Param("keyword") String keyword);
+    List<HazardousChemicalCatalog> findChineseNameOrAliasContains(@Param("keyword") String keyword);
 }

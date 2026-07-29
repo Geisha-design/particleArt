@@ -45,7 +45,7 @@ class HazchemDecisionServiceImplTest {
         HazardousChemicalCatalog match = new HazardousChemicalCatalog();
         match.setChemicalName("苯");
         match.setCasNo("71-43-2");
-        when(catalogMapper.findChineseNameContains("苯"))
+        when(catalogMapper.findChineseNameOrAliasContains("苯"))
                 .thenReturn(List.of(match));
 
         HazardDecision decision = service.searchPure(pureRequest("苯"));
@@ -58,7 +58,7 @@ class HazchemDecisionServiceImplTest {
 
     @Test
     void pureCatalogMissUsesExactProductNameImportDeclarationMatch() {
-        when(catalogMapper.findChineseNameContains("测试商品"))
+        when(catalogMapper.findChineseNameOrAliasContains("测试商品"))
                 .thenReturn(List.of());
         when(importSampleMapper.countByProductName("测试商品")).thenReturn(3);
 
@@ -73,7 +73,7 @@ class HazchemDecisionServiceImplTest {
 
     @Test
     void pureReturnsUnknownWhenCatalogAndImportDeclarationsMiss() {
-        when(catalogMapper.findChineseNameContains("普通商品"))
+        when(catalogMapper.findChineseNameOrAliasContains("普通商品"))
                 .thenReturn(List.of());
 
         HazardDecision decision = service.searchPure(pureRequest("普通商品"));
@@ -117,14 +117,31 @@ class HazchemDecisionServiceImplTest {
         second.setId(11L);
         second.setChemicalName("甲醇溶液");
         second.setCasNo("67-56-1");
-        when(catalogMapper.findChineseNameContains("甲醇")).thenReturn(List.of(first, second));
+        when(catalogMapper.findChineseNameOrAliasContains("甲醇")).thenReturn(List.of(first, second));
 
         var suggestions = service.suggestPureCatalog("甲醇");
 
         assertEquals(2, suggestions.size());
         assertEquals("无水甲醇", suggestions.get(0).getChemicalName());
         assertEquals("甲醇溶液", suggestions.get(1).getChemicalName());
-        verify(catalogMapper).findChineseNameContains("甲醇");
+        verify(catalogMapper).findChineseNameOrAliasContains("甲醇");
+    }
+
+    @Test
+    void pureSuggestionsReturnStandardNameWhenChineseAliasContainsKeyword() {
+        HazardousChemicalCatalog match = new HazardousChemicalCatalog();
+        match.setId(60L);
+        match.setChemicalName("苯酚");
+        match.setChemicalAlias("酚；石炭酸");
+        match.setCasNo("108-95-2");
+        when(catalogMapper.findChineseNameOrAliasContains("石炭")).thenReturn(List.of(match));
+
+        var suggestions = service.suggestPureCatalog("石炭");
+
+        assertEquals(1, suggestions.size());
+        assertEquals("苯酚", suggestions.get(0).getChemicalName());
+        assertEquals("石炭酸", suggestions.get(0).getChemicalAlias().split("；")[1]);
+        verify(catalogMapper).findChineseNameOrAliasContains("石炭");
     }
 
     @Test
