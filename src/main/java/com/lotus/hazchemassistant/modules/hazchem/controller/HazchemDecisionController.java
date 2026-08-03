@@ -64,7 +64,7 @@ public class HazchemDecisionController {
         return R.success(hazchemDecisionService.suggestPureCatalog(keyword));
     }
 
-    @Operation(summary = "混合物查询：按商品名称匹配历年进口报关单，按主要成分匹配《危险化学品目录》")
+    @Operation(summary = "混合物查询：商品标准名称优先匹配目录，未命中时再匹配历年进口报关单与主要成分")
     @PostMapping("/mixture/search")
     public R<HazardDecision> searchMixture(@Valid @RequestBody MixtureSearchRequest request) {
         HazardDecision decision = hazchemDecisionService.searchMixture(request);

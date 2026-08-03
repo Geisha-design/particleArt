@@ -171,16 +171,19 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     @Override
     public HazardDecision searchMixture(MixtureSearchRequest request) {
         String productName = trimToEmpty(request.getProductName());
-        List<MixtureComponentRequest> components = normalizeComponents(request.getComponents());
-
         String normalizedProductName = normalizeName(productName);
-        String normalizedProductHsCode = normalizeHsCode(productName);
-        int declarationSampleCount = importSampleMapper.countByProductNameOrHsCode(
-                normalizedProductName, normalizedProductHsCode);
+        List<HazardousChemicalCatalog> productCatalogMatches = catalogMapper.findByExactStandardName(
+                normalizedProductName, MAX_MATCHES);
+        if (!productCatalogMatches.isEmpty()) {
+            return buildMixtureCatalogHitDecision(productName, productCatalogMatches);
+        }
+
+        List<MixtureComponentRequest> components = normalizeComponents(request.getComponents());
+        int declarationSampleCount = importSampleMapper.countByProductName(normalizedProductName);
         boolean productMatched = declarationSampleCount > 0;
         List<String> productNames = productMatched
                 ? importSampleMapper.findDistinctProductNamesByProductNameOrHsCode(
-                        normalizedProductName, normalizedProductHsCode, MAX_PRODUCT_TITLE_NAMES)
+                        normalizedProductName, null, MAX_PRODUCT_TITLE_NAMES)
                 : List.of();
 
         List<HazardComponentResult> componentResults = new ArrayList<>();
@@ -206,6 +209,27 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
                 productMatched, declarationSampleCount, componentMatchedCount, components.size(), componentResults));
         decision.setComponents(componentResults);
         decision.setDeclarationTips(commonDeclarationTips(true));
+        decision.setAnnouncements(commonAnnouncements());
+        return decision;
+    }
+
+    private HazardDecision buildMixtureCatalogHitDecision(
+            String productName, List<HazardousChemicalCatalog> matches) {
+        HazardousChemicalCatalog first = matches.get(0);
+        String title = StringUtils.hasText(first.getChemicalName())
+                ? HazardousChemicalNameHelper.toDisplayName(first.getChemicalName())
+                : productName;
+
+        HazardDecision decision = baseDecision("mixture", title);
+        decision.setStatus("danger");
+        decision.setRiskLevel("已列入目录");
+        decision.setConclusion(PURE_HIT_CONCLUSION);
+        decision.setSource(CATALOG_SOURCE);
+        decision.setMatchedCatalog(buildCatalogSummary(matches));
+        decision.setCatalogMatch(mapCatalogMatch(first));
+        decision.setCasNo(first.getCasNo());
+        decision.setHsCode(first.getHscode());
+        decision.setDeclarationTips(commonDeclarationTips(false));
         decision.setAnnouncements(commonAnnouncements());
         return decision;
     }
@@ -342,9 +366,9 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
                                        List<HazardComponentResult> componentResults) {
         List<String> parts = new ArrayList<>();
         if (productMatched) {
-            parts.add("主商品名称/HS编码命中历年进口报关单数据" + declarationSampleCount + "条");
+            parts.add("主商品名称命中历年进口报关单数据" + declarationSampleCount + "条");
         } else {
-            parts.add("主商品名称/HS编码未命中历年进口报关单数据");
+            parts.add("主商品名称未命中历年进口报关单数据");
         }
 
         if (componentMatchedCount > 0) {
@@ -417,16 +441,6 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
             return null;
         }
         return normalized;
-    }
-
-    private String normalizeHsCode(String value) {
-        String text = trimToEmpty(value);
-        if (!StringUtils.hasText(text)) {
-            return null;
-        }
-        String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC)
-                .replaceAll("[^0-9]", "");
-        return normalized.length() >= 8 ? normalized : null;
     }
 
     private String trimToEmpty(String value) {

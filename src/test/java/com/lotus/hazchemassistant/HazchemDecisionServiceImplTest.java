@@ -174,6 +174,76 @@ class HazchemDecisionServiceImplTest {
     }
 
     @Test
+    void mixtureExactStandardProductNameTakesPriorityAndSkipsLowerRules() {
+        HazardousChemicalCatalog match = catalogMatch("苯", "71-43-2");
+        when(catalogMapper.findByExactStandardName("苯", 20)).thenReturn(List.of(match));
+        MixtureSearchRequest request = new MixtureSearchRequest();
+        request.setProductName(" 苯 ");
+
+        HazardDecision decision = service.searchMixture(request);
+
+        assertEquals("danger", decision.getStatus());
+        assertEquals("已列入目录", decision.getRiskLevel());
+        assertEquals("该商品已被列入《危险化学品目录》，请按照要求规范申报", decision.getConclusion());
+        assertEquals("苯", decision.getCatalogMatch().getChemicalName());
+        assertNull(decision.getComponents());
+        verify(catalogMapper, never()).findExactMatches(any(), any(), anyInt());
+        verifyNoInteractions(importSampleMapper);
+    }
+
+    @Test
+    void mixtureDeclarationAndComponentHitReturnsHighRiskConclusion() {
+        when(importSampleMapper.countByProductName("测试商品")).thenReturn(2);
+        when(importSampleMapper.findDistinctProductNamesByProductNameOrHsCode(
+                "测试商品", null, 20)).thenReturn(List.of("测试商品"));
+        when(catalogMapper.findExactMatches(eq("苯"), isNull(), eq(20)))
+                .thenReturn(List.of(catalogMatch("苯", "71-43-2")));
+
+        HazardDecision decision = service.searchMixture(mixtureRequest("苯"));
+
+        assertMixtureHighRisk(decision);
+        assertEquals("主商品名称命中历年进口报关单数据2条；主要成分1/1项命中《危险化学品目录》",
+                decision.getMatchedCatalog());
+    }
+
+    @Test
+    void mixtureDeclarationHitAndComponentMissReturnsHighRiskConclusion() {
+        when(importSampleMapper.countByProductName("测试商品")).thenReturn(1);
+        when(importSampleMapper.findDistinctProductNamesByProductNameOrHsCode(
+                "测试商品", null, 20)).thenReturn(List.of("测试商品"));
+
+        HazardDecision decision = service.searchMixture(mixtureRequest("自定义成分"));
+
+        assertMixtureHighRisk(decision);
+        assertEquals("主商品名称命中历年进口报关单数据1条；主要成分未命中《危险化学品目录》",
+                decision.getMatchedCatalog());
+    }
+
+    @Test
+    void mixtureDeclarationMissAndComponentHitReturnsHighRiskConclusion() {
+        when(catalogMapper.findExactMatches(eq("苯"), isNull(), eq(20)))
+                .thenReturn(List.of(catalogMatch("苯", "71-43-2")));
+
+        HazardDecision decision = service.searchMixture(mixtureRequest("苯"));
+
+        assertMixtureHighRisk(decision);
+        assertEquals("主商品名称未命中历年进口报关单数据；主要成分1/1项命中《危险化学品目录》",
+                decision.getMatchedCatalog());
+    }
+
+    @Test
+    void mixtureCatalogDeclarationAndComponentMissReturnsFallbackConclusion() {
+        HazardDecision decision = service.searchMixture(mixtureRequest("自定义成分"));
+
+        assertEquals("unknown", decision.getStatus());
+        assertEquals("未命中数据库", decision.getRiskLevel());
+        assertEquals("未在数据库找到相关资料。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式危险特性分类鉴别报告",
+                decision.getConclusion());
+        assertEquals("主商品名称未命中历年进口报关单数据；主要成分未命中《危险化学品目录》",
+                decision.getMatchedCatalog());
+    }
+
+    @Test
     void mixtureUsesQualifiedCatalogNameWhenComponentMatches() {
         HazardousChemicalCatalog match = new HazardousChemicalCatalog();
         match.setChemicalName("叠氮化铅[含水或水加乙醇≥20%]");
@@ -235,6 +305,21 @@ class HazchemDecisionServiceImplTest {
         match.setSerialNo(1228);
         match.setChemicalName("聚苯乙烯珠体[可发性的]");
         return match;
+    }
+
+    private HazardousChemicalCatalog catalogMatch(String chemicalName, String casNo) {
+        HazardousChemicalCatalog match = new HazardousChemicalCatalog();
+        match.setSerialNo(1);
+        match.setChemicalName(chemicalName);
+        match.setCasNo(casNo);
+        return match;
+    }
+
+    private void assertMixtureHighRisk(HazardDecision decision) {
+        assertEquals("danger", decision.getStatus());
+        assertEquals("涉危风险较高", decision.getRiskLevel());
+        assertEquals("该商品涉危风险较高，请按照要求规范申报。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式的危险特性分类鉴别报告。",
+                decision.getConclusion());
     }
 
     private void assertExpandablePolystyreneHit(HazardDecision decision) {

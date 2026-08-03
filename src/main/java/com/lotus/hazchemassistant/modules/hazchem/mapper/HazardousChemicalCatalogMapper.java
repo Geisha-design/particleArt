@@ -12,6 +12,18 @@ import java.util.List;
 public interface HazardousChemicalCatalogMapper extends BaseMapper<HazardousChemicalCatalog> {
 
     @Select("""
+            SELECT id, serial_no, chemical_name, chemical_alias, cas_no, hscode, remark
+            FROM base_hazardous_chemical_catalog
+            WHERE #{chemicalName} IS NOT NULL
+              AND #{chemicalName} != ''
+              AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(chemical_name), ' ', ''), '　', ''), '（', '('), '）', ')'), '［', '['), '］', ']') = #{chemicalName}
+            ORDER BY serial_no ASC, id ASC
+            LIMIT #{limit}
+            """)
+    List<HazardousChemicalCatalog> findByExactStandardName(@Param("chemicalName") String chemicalName,
+                                                           @Param("limit") int limit);
+
+    @Select("""
             <script>
             SELECT id, serial_no, chemical_name, chemical_alias, cas_no, hscode, remark
             FROM base_hazardous_chemical_catalog
