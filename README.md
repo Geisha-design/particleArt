@@ -146,11 +146,14 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 }
 ```
 
-判定逻辑：
+判定逻辑按以下优先级执行，命中上级规则后立即返回：
 
-- `productName` 命中 `import_dangerous_chemical_samples.g_name`，或任一主要成分命中《危险化学品目录》：返回“该商品涉危风险较高，请按照要求规范申报。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式的危险特性分类鉴别报告。”。
-- `productName` 未命中，且主要成分均未命中目录：返回“未在数据库找到相关资料。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式危险特性分类鉴别报告”。
-- `components` 最多 6 项；`contentPercent` 为可选字段，用于提示“主要成分均列入目录且质量比或体积比之和不小于 70%”的规则命中依据。
+1. `productName` 与 `base_hazardous_chemical_catalog.chemical_name` 的标准名称完全一致：返回“该商品已被列入《危险化学品目录》，请按照要求规范申报”。不会继续执行 2828 清单、报关单和成分含量判定。
+2. `productName` 与随应用发布的 `hazchem/mixture-2828-common-products.tsv` 品名或别名完全一致：返回 2828 项常见商品提示，说明序号 2828 是类属条目，需按闪点标准进一步确认。该清单来源于《危险化学品目录》第2828项常见商品清单.docx。
+3. 主商品名称命中历年进口报关单数据，或任一主要成分与目录化学品完全匹配（覆盖“报关单+成分命中”“仅报关单命中”“仅成分命中”三种情况）：返回“该商品涉危风险较高，请按照要求规范申报。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式的危险特性分类鉴别报告。”。
+4. 主商品名称未命中目录及历年进口报关单数据，且主要成分均未命中目录：返回“未在数据库找到相关资料。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式危险特性分类鉴别报告”。
+
+`components` 最多 6 项；`contentPercent` 为可选字段，用于提示“主要成分均列入目录且质量比或体积比之和不小于 70%”的规则命中依据。目录精准命中和 2828 清单命中会跳过该提示。
 
 ### 基础数据
 
@@ -158,6 +161,8 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 
 - `base_hazardous_chemical_catalog`：危险化学品目录基础数据，可由仓库根目录 `base_hazardous_chemical_catalog*.sql` 导入。
 - `import_dangerous_chemical_samples`：历年进口报关单危险化学品样例，可由仓库根目录 `outputs/import_dangerous_chemicals_base.sql` 中同名表数据导入到当前业务库。
+
+混合物 2828 项常见商品清单随后端资源 `src/main/resources/hazchem/mixture-2828-common-products.tsv` 发布，无需额外建表；该资源已从《危险化学品目录》第2828项常见商品清单.docx 的 88 条品名/别名记录整理而来。
 
 ## 搜索数据统计
 

@@ -12,6 +12,7 @@ import com.lotus.hazchemassistant.modules.hazchem.dto.PureSearchRequest;
 import com.lotus.hazchemassistant.modules.hazchem.entity.HazardousChemicalCatalog;
 import com.lotus.hazchemassistant.modules.hazchem.mapper.HazardousChemicalCatalogMapper;
 import com.lotus.hazchemassistant.modules.hazchem.mapper.ImportDangerousChemicalSampleMapper;
+import com.lotus.hazchemassistant.modules.hazchem.util.Mixture2828ProductCatalog;
 import com.lotus.hazchemassistant.util.HazardousChemicalNameHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -50,12 +52,15 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
             "该商品涉危风险较高，请按照要求规范申报。";
     private static final String MIXTURE_HIGH_RISK_CONCLUSION =
             "该商品涉危风险较高，请按照要求规范申报。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式的危险特性分类鉴别报告。";
+    private static final String MIXTURE_2828_CONCLUSION =
+            "该商品名称属于《危险化学品目录》2828项常见商品，《危险化学品目录》序号2828是类属条目，化学品只要满足《危险化学品目录》中序号第2828项闪点判定标准即属于第2828项危险化学品。";
     private static final String MIXTURE_UNKNOWN_CONCLUSION =
             "未在数据库找到相关资料。如对该商品货物属性存在疑问，可委托具有法定资质的检测机构开展危险特性分类鉴别，出具正式危险特性分类鉴别报告";
     private static final String MIXTURE_70_PERCENT_TIP =
             "温馨提示：主要成分均列入《危险化学品目录》的危险化学品，并且主要成分质量比或体积比之和不小于70%的混合物，视其为危险化学品。";
     private static final String EXPANDABLE_POLYSTYRENE_CATALOG_NAME = "聚苯乙烯珠体";
     private static final String EXPANDABLE_POLYSTYRENE_DISPLAY_NAME = "可发性聚苯乙烯珠体";
+    private static final String MIXTURE_2828_SOURCE = "《危险化学品目录》序号2828常见商品清单";
 
     private final HazardousChemicalCatalogMapper catalogMapper;
     private final ImportDangerousChemicalSampleMapper importSampleMapper;
@@ -178,6 +183,13 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
             return buildMixtureCatalogHitDecision(productName, productCatalogMatches);
         }
 
+        // 2828 是目录类属条目。清单命中优先于报关单和成分判定，避免被较低优先级覆盖。
+        Optional<Mixture2828ProductCatalog.Product> common2828Product =
+                Mixture2828ProductCatalog.findByNormalizedName(normalizedProductName);
+        if (common2828Product.isPresent()) {
+            return buildMixture2828Decision(common2828Product.get());
+        }
+
         List<MixtureComponentRequest> components = normalizeComponents(request.getComponents());
         int declarationSampleCount = importSampleMapper.countByProductName(normalizedProductName);
         boolean productMatched = declarationSampleCount > 0;
@@ -211,6 +223,38 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         decision.setDeclarationTips(commonDeclarationTips(true));
         decision.setAnnouncements(commonAnnouncements());
         return decision;
+    }
+
+    private HazardDecision buildMixture2828Decision(Mixture2828ProductCatalog.Product product) {
+        HazardDecision decision = baseDecision("mixture", product.name());
+        decision.setStatus("warning");
+        decision.setRiskLevel("第2828项常见商品");
+        decision.setConclusion(MIXTURE_2828_CONCLUSION);
+        decision.setSource(MIXTURE_2828_SOURCE);
+        decision.setMatchedCatalog(build2828Summary(product));
+        decision.setCatalogMatch(build2828CatalogMatch(product));
+        decision.setDeclarationTips(commonDeclarationTips(false));
+        decision.setAnnouncements(commonAnnouncements());
+        return decision;
+    }
+
+    private String build2828Summary(Mixture2828ProductCatalog.Product product) {
+        StringBuilder summary = new StringBuilder(MIXTURE_2828_SOURCE)
+                .append("：").append(product.name());
+        if (StringUtils.hasText(product.aliases())) {
+            summary.append("（别名：").append(product.aliases()).append("）");
+        }
+        summary.append("；序号2828为类属条目，需按闪点判定标准进一步确认");
+        return summary.toString();
+    }
+
+    private HazardCatalogMatch build2828CatalogMatch(Mixture2828ProductCatalog.Product product) {
+        HazardCatalogMatch match = new HazardCatalogMatch();
+        match.setSerialNo(2828);
+        match.setChemicalName(product.name());
+        match.setChemicalAlias(product.aliases());
+        match.setRemark("序号2828为类属条目，化学品需满足该条目闪点判定标准");
+        return match;
     }
 
     private HazardDecision buildMixtureCatalogHitDecision(

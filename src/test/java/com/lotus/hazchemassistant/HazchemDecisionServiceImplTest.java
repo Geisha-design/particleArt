@@ -192,6 +192,44 @@ class HazchemDecisionServiceImplTest {
     }
 
     @Test
+    void mixture2828CommonProductTakesPriorityOverImportAndComponents() {
+        when(catalogMapper.findByExactStandardName("涂料用稀释剂", 20)).thenReturn(List.of());
+        when(importSampleMapper.countByProductName("涂料用稀释剂")).thenReturn(3);
+
+        MixtureSearchRequest request = new MixtureSearchRequest();
+        request.setProductName(" 涂料用稀释剂 ");
+        request.setComponents(null);
+
+        HazardDecision decision = service.searchMixture(request);
+
+        assertEquals("warning", decision.getStatus());
+        assertEquals("第2828项常见商品", decision.getRiskLevel());
+        assertEquals("该商品名称属于《危险化学品目录》2828项常见商品，《危险化学品目录》序号2828是类属条目，化学品只要满足《危险化学品目录》中序号第2828项闪点判定标准即属于第2828项危险化学品。",
+                decision.getConclusion());
+        assertEquals("涂料用稀释剂", decision.getTitle());
+        assertEquals(2828, decision.getCatalogMatch().getSerialNo());
+        assertEquals("《危险化学品目录》序号2828常见商品清单", decision.getSource());
+        verify(importSampleMapper, never()).countByProductName(any());
+        verify(catalogMapper, never()).findExactMatches(any(), any(), anyInt());
+    }
+
+    @Test
+    void mixture2828AliasIsMatchedAsTheCanonicalCommonProduct() {
+        when(catalogMapper.findByExactStandardName("天那水", 20)).thenReturn(List.of());
+
+        MixtureSearchRequest request = new MixtureSearchRequest();
+        request.setProductName("天那水");
+        request.setComponents(List.of());
+
+        HazardDecision decision = service.searchMixture(request);
+
+        assertEquals("香蕉水", decision.getTitle());
+        assertEquals(2828, decision.getCatalogMatch().getSerialNo());
+        assertEquals("天那水", decision.getCatalogMatch().getChemicalAlias());
+        verifyNoInteractions(importSampleMapper);
+    }
+
+    @Test
     void mixtureDeclarationAndComponentHitReturnsHighRiskConclusion() {
         when(importSampleMapper.countByProductName("测试商品")).thenReturn(2);
         when(importSampleMapper.findDistinctProductNamesByProductNameOrHsCode(
