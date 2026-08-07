@@ -60,7 +60,7 @@ knife4j:
 app:
   miniprogram:
     # 小程序首页“测试版本”标识开关；正式环境默认关闭
-    show-test-version: ${MINIPROGRAM_SHOW_TEST_VERSION:false}
+    show-test-version: ${MINIPROGRAM_SHOW_TEST_VERSION:true}
   oss:
     endpoint: ${OSS_ENDPOINT:}
     access-key-id: ${OSS_ACCESS_KEY_ID:}
