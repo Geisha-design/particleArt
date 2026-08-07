@@ -70,7 +70,8 @@ mvn clean package -Pprod
 ```
 DB_HOST, DB_PORT, DB_NAME, DB_USERNAME, DB_PASSWORD,
 REDIS_HOST, REDIS_PORT, REDIS_PASSWORD,
-OSS_ENDPOINT, OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_BUCKET, OSS_URL_PREFIX
+OSS_ENDPOINT, OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_BUCKET, OSS_URL_PREFIX,
+MINIPROGRAM_SHOW_TEST_VERSION
 ```
 
 ## 快速开始
@@ -102,6 +103,7 @@ export OSS_URL_PREFIX=https://你的BucketName.oss-cn-hangzhou.aliyuncs.com
 | GET  | `/doc/{id}/download-url` | 获取预签名下载地址 |
 | DELETE | `/doc/{id}` | 删除文档 |
 | POST | `/feedback` | 提交使用反馈；反馈内容必填，联系方式选填 |
+| GET | `/mini-program/config` | 获取小程序公开配置，包括首页“测试版本”标识开关 |
 | POST | `/hazchem/pure/search` | 纯净物查询：按商品正式学名、别名或 CAS 号精确匹配《危险化学品目录》 |
 | POST | `/hazchem/mixture/search` | 混合物查询：按商品名称匹配历年进口报关单，按主要成分匹配《危险化学品目录》 |
 | POST | `/search-statistics/records` | 分页查询搜索记录与混合物成分明细 |
