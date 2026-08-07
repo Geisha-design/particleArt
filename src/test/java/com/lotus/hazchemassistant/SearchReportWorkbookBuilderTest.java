@@ -11,6 +11,8 @@ import com.lotus.hazchemassistant.modules.searchstats.dto.SearchTrendPoint;
 import com.lotus.hazchemassistant.modules.searchstats.service.SearchReportWorkbookBuilder;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +56,21 @@ class SearchReportWorkbookBuilderTest {
             assertEquals("yyyy-mm-dd hh:mm:ss",
                     workbook.getSheet("搜索明细").getRow(1).getCell(1).getCellStyle().getDataFormatString());
             assertEquals(1, workbook.getSheet("组合成分明细").getLastRowNum());
+
+            var overviewSheet = workbook.getSheet("统计概览");
+            assertFalse(overviewSheet.isDisplayGridlines());
+            assertTrue(overviewSheet.getMergedRegions().contains(CellRangeAddress.valueOf("A5:C5")));
+            assertTrue(overviewSheet.getPrintSetup().getLandscape());
+            assertEquals(1, overviewSheet.getPrintSetup().getFitWidth());
+            assertEquals("FF1F4E78", ((XSSFCellStyle) overviewSheet.getRow(0).getCell(0).getCellStyle())
+                    .getFillForegroundXSSFColor().getARGBHex());
+
+            var recordSheet = workbook.getSheet("搜索明细");
+            assertEquals("FFFDE8E7", ((XSSFCellStyle) recordSheet.getRow(1).getCell(8).getCellStyle())
+                    .getFillForegroundXSSFColor().getARGBHex());
+            var componentSheet = workbook.getSheet("组合成分明细");
+            assertEquals("FFDCFCE7", ((XSSFCellStyle) componentSheet.getRow(1).getCell(5).getCellStyle())
+                    .getFillForegroundXSSFColor().getARGBHex());
         }
     }
 
