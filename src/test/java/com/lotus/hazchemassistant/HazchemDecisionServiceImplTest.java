@@ -152,6 +152,27 @@ class HazchemDecisionServiceImplTest {
     }
 
     @Test
+    void pureSuggestionsKeepMapperRelevanceOrderWithExactAliasFirst() {
+        HazardousChemicalCatalog exactAliasMatch = new HazardousChemicalCatalog();
+        exactAliasMatch.setId(2778L);
+        exactAliasMatch.setChemicalName("正丁烷");
+        exactAliasMatch.setChemicalAlias("丁烷");
+        exactAliasMatch.setCasNo("106-97-8");
+        HazardousChemicalCatalog containmentMatch = new HazardousChemicalCatalog();
+        containmentMatch.setId(39L);
+        containmentMatch.setChemicalName("八氟环丁烷");
+        containmentMatch.setCasNo("115-25-3");
+        when(catalogMapper.findChineseNameOrAliasContains("丁烷"))
+                .thenReturn(List.of(exactAliasMatch, containmentMatch));
+
+        var suggestions = service.suggestPureCatalog("丁烷");
+
+        assertEquals("正丁烷", suggestions.get(0).getChemicalName());
+        assertEquals("丁烷", suggestions.get(0).getChemicalAlias());
+        assertEquals("八氟环丁烷", suggestions.get(1).getChemicalName());
+    }
+
+    @Test
     void pureSuggestionsReturnStandardNameWhenChineseAliasContainsKeyword() {
         HazardousChemicalCatalog match = new HazardousChemicalCatalog();
         match.setId(60L);
