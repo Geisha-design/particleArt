@@ -45,7 +45,7 @@ class HazchemDecisionServiceImplTest {
         HazardousChemicalCatalog match = new HazardousChemicalCatalog();
         match.setChemicalName("苯");
         match.setCasNo("71-43-2");
-        when(catalogMapper.findChineseNameOrAliasContains("苯"))
+        when(catalogMapper.findExactMatches(eq("苯"), isNull(), eq(20)))
                 .thenReturn(List.of(match));
 
         HazardDecision decision = service.searchPure(pureRequest("苯"));
@@ -58,7 +58,7 @@ class HazchemDecisionServiceImplTest {
 
     @Test
     void pureCatalogMissUsesExactProductNameImportDeclarationMatch() {
-        when(catalogMapper.findChineseNameOrAliasContains("测试商品"))
+        when(catalogMapper.findExactMatches(eq("测试商品"), isNull(), eq(20)))
                 .thenReturn(List.of());
         when(importSampleMapper.countByProductName("测试商品")).thenReturn(3);
 
@@ -73,7 +73,7 @@ class HazchemDecisionServiceImplTest {
 
     @Test
     void pureReturnsUnknownWhenCatalogAndImportDeclarationsMiss() {
-        when(catalogMapper.findChineseNameOrAliasContains("普通商品"))
+        when(catalogMapper.findExactMatches(eq("普通商品"), isNull(), eq(20)))
                 .thenReturn(List.of());
 
         HazardDecision decision = service.searchPure(pureRequest("普通商品"));
@@ -105,6 +105,30 @@ class HazchemDecisionServiceImplTest {
         }
 
         verify(catalogMapper, times(3)).findExactMatches(eq("聚苯乙烯珠体"), isNull(), eq(20));
+    }
+
+    @Test
+    void pureSearchDoesNotUseFirstContainmentSuggestionAsTheResult() {
+        HazardousChemicalCatalog containmentSuggestion = new HazardousChemicalCatalog();
+        containmentSuggestion.setId(39L);
+        containmentSuggestion.setChemicalName("八氟环丁烷");
+        HazardousChemicalCatalog exactAliasMatch = new HazardousChemicalCatalog();
+        exactAliasMatch.setId(2778L);
+        exactAliasMatch.setChemicalName("正丁烷");
+        exactAliasMatch.setChemicalAlias("丁烷");
+        exactAliasMatch.setCasNo("106-97-8");
+        when(catalogMapper.findChineseNameOrAliasContains("丁烷"))
+                .thenReturn(List.of(containmentSuggestion));
+        when(catalogMapper.findExactMatches(eq("丁烷"), isNull(), eq(20)))
+                .thenReturn(List.of(exactAliasMatch));
+
+        HazardDecision decision = service.searchPure(pureRequest("丁烷"));
+
+        assertEquals("正丁烷", decision.getTitle());
+        assertEquals("danger", decision.getStatus());
+        assertEquals("正丁烷", decision.getCatalogMatch().getChemicalName());
+        assertEquals("106-97-8", decision.getCasNo());
+        verify(catalogMapper, never()).findChineseNameOrAliasContains("丁烷");
     }
 
     @Test

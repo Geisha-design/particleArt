@@ -74,7 +74,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
                 : normalizeName(rawKeyword);
         String normalizedCasNo = normalizeCasNo(rawKeyword);
         List<HazardousChemicalCatalog> matches = findPureMatches(
-                request.getCatalogId(), normalizedName, normalizedCasNo, expandablePolystyrene);
+                request.getCatalogId(), normalizedName, normalizedCasNo);
 
         boolean catalogMatched = !matches.isEmpty();
         int declarationSampleCount = catalogMatched
@@ -118,17 +118,13 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
 
     private List<HazardousChemicalCatalog> findPureMatches(Long catalogId,
                                                             String normalizedName,
-                                                            String normalizedCasNo,
-                                                            boolean preserveSpecialExactMatch) {
+                                                            String normalizedCasNo) {
         if (catalogId != null) {
             HazardousChemicalCatalog selectedRecord = catalogMapper.selectById(catalogId);
             if (selectedRecord == null) {
                 throw new BizException(ResultCode.NOT_FOUND.getCode(), "所选危险化学品目录记录不存在");
             }
             return List.of(selectedRecord);
-        }
-        if (!preserveSpecialExactMatch && isChineseOnlyKeyword(normalizedName)) {
-            return catalogMapper.findChineseNameOrAliasContains(normalizedName);
         }
         return catalogMapper.findExactMatches(normalizedName, normalizedCasNo, MAX_MATCHES);
     }
