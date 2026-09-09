@@ -371,6 +371,8 @@ class HazchemDecisionServiceImplTest {
 
         assertEquals("自定义成分", decision.getComponents().get(0).getName());
         assertNull(decision.getComponents().get(0).getCasNo());
+        assertEquals("未命中目录", decision.getComponents().get(0).getStatusLabel());
+        assertEquals("blue", decision.getComponents().get(0).getStatusType());
     }
 
     private MixtureSearchRequest mixtureRequest(String componentName) {
@@ -416,7 +418,7 @@ class HazchemDecisionServiceImplTest {
         assertEquals("danger", decision.getStatus());
         assertEquals("可发性聚苯乙烯珠体", decision.getComponents().get(0).getName());
         assertEquals("已列入目录", decision.getComponents().get(0).getStatusLabel());
-        assertEquals("blue", decision.getComponents().get(0).getStatusType());
+        assertEquals("orange", decision.getComponents().get(0).getStatusType());
     }
 
     private PureSearchRequest pureRequest(String keyword) {

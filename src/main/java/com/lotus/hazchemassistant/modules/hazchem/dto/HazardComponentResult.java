@@ -22,7 +22,7 @@ public class HazardComponentResult {
     @Schema(description = "前端展示标签", example = "已列入目录")
     private String statusLabel;
 
-    @Schema(description = "前端标签颜色类型: blue/green/orange/red", example = "blue")
+    @Schema(description = "前端标签颜色类型: blue/green/orange/red", example = "orange")
     private String statusType;
 
     @Schema(description = "命中的目录说明")

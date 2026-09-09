@@ -329,7 +329,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         result.setCasNo(resolveComponentCasNo(component, matches));
         result.setContentPercent(component.getContentPercent());
         result.setStatusLabel(matched ? "已列入目录" : "未命中目录");
-        result.setStatusType(matched ? "blue" : "orange");
+        result.setStatusType(matched ? "orange" : "blue");
         result.setMatchedCatalog(matched ? buildCatalogSummary(matches) : "未命中《危险化学品目录》");
         result.setCatalogMatches(mapCatalogMatches(matches));
         return result;
