@@ -57,6 +57,25 @@ class HazchemDecisionServiceImplTest {
     }
 
     @Test
+    void pureDieselCatalogHitReturnsNameWithoutFlashPointQualifier() {
+        String storedName = "柴油[闭杯闪点≤60℃]";
+        HazardousChemicalCatalog diesel = new HazardousChemicalCatalog();
+        diesel.setSerialNo(1674);
+        diesel.setChemicalName(storedName);
+        when(catalogMapper.findExactMatches(eq("柴油"), isNull(), eq(20)))
+                .thenReturn(List.of(diesel));
+
+        HazardDecision decision = service.searchPure(pureRequest("柴油"));
+
+        assertEquals("柴油", decision.getTitle());
+        assertEquals("柴油", decision.getCatalogMatch().getChemicalName());
+        assertEquals(1674, decision.getCatalogMatch().getSerialNo());
+        assertEquals("目录序号1674：柴油", decision.getMatchedCatalog());
+        assertEquals("已列入目录", decision.getRiskLevel());
+        assertEquals(storedName, diesel.getChemicalName());
+    }
+
+    @Test
     void pureCatalogMissUsesExactProductNameImportDeclarationMatch() {
         when(catalogMapper.findExactMatches(eq("测试商品"), isNull(), eq(20)))
                 .thenReturn(List.of());

@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -36,6 +37,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
 
     private static final int MAX_MATCHES = 20;
     private static final int MAX_PRODUCT_TITLE_NAMES = 20;
+    private static final Integer DIESEL_CATALOG_SERIAL_NO = 1674;
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
 
@@ -95,14 +97,17 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
 
         if (catalogMatched) {
             HazardousChemicalCatalog first = matches.get(0);
+            String chemicalName = pureCatalogChemicalName(first);
             if (expandablePolystyrene) {
                 decision.setTitle(EXPANDABLE_POLYSTYRENE_DISPLAY_NAME);
-            } else if (StringUtils.hasText(first.getChemicalName())) {
-                decision.setTitle(HazardousChemicalNameHelper.toDisplayName(first.getChemicalName()));
+            } else if (StringUtils.hasText(chemicalName)) {
+                decision.setTitle(HazardousChemicalNameHelper.toDisplayName(chemicalName));
             }
             decision.setCasNo(first.getCasNo());
             decision.setHsCode(first.getHscode());
-            decision.setCatalogMatch(mapCatalogMatch(first));
+            HazardCatalogMatch catalogMatch = mapCatalogMatch(first);
+            catalogMatch.setChemicalName(chemicalName);
+            decision.setCatalogMatch(catalogMatch);
         }
         return decision;
     }
@@ -160,7 +165,7 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
 
     private String buildPureMatchSummary(List<HazardousChemicalCatalog> matches, int declarationSampleCount) {
         if (!matches.isEmpty()) {
-            return buildCatalogSummary(matches);
+            return buildCatalogSummary(matches, this::pureCatalogChemicalName);
         }
         if (declarationSampleCount > 0) {
             return "未命中《危险化学品目录》；商品名称命中历年进口报关单数据"
@@ -353,6 +358,10 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         return match;
     }
 
+    private String pureCatalogChemicalName(HazardousChemicalCatalog record) {
+        return DIESEL_CATALOG_SERIAL_NO.equals(record.getSerialNo()) ? "柴油" : record.getChemicalName();
+    }
+
     private String resolveComponentName(MixtureComponentRequest component, List<HazardousChemicalCatalog> matches) {
         if (!matches.isEmpty() && isExpandablePolystyreneKeyword(component.getName())) {
             return EXPANDABLE_POLYSTYRENE_DISPLAY_NAME;
@@ -377,9 +386,14 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
     }
 
     private String buildCatalogSummary(List<HazardousChemicalCatalog> matches) {
+        return buildCatalogSummary(matches, HazardousChemicalCatalog::getChemicalName);
+    }
+
+    private String buildCatalogSummary(List<HazardousChemicalCatalog> matches,
+                                       Function<HazardousChemicalCatalog, String> chemicalName) {
         String summary = matches.stream()
                 .limit(3)
-                .map(this::formatCatalogRecord)
+                .map(record -> formatCatalogRecord(record, chemicalName.apply(record)))
                 .collect(Collectors.joining("；"));
         if (matches.size() > 3) {
             summary += "；等" + matches.size() + "项";
@@ -387,9 +401,9 @@ public class HazchemDecisionServiceImpl implements HazchemDecisionService {
         return summary;
     }
 
-    private String formatCatalogRecord(HazardousChemicalCatalog record) {
+    private String formatCatalogRecord(HazardousChemicalCatalog record, String chemicalName) {
         StringBuilder builder = new StringBuilder();
-        builder.append("目录序号").append(record.getSerialNo()).append("：").append(record.getChemicalName());
+        builder.append("目录序号").append(record.getSerialNo()).append("：").append(chemicalName);
         if (StringUtils.hasText(record.getCasNo())) {
             builder.append("（CAS：").append(record.getCasNo()).append("）");
         }
